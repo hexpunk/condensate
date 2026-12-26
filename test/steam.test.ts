@@ -8,8 +8,10 @@ test('gives the release date in Pacific time, as the store does', () => {
   expect(releaseDate(release, NOW)).toBe('2019-07-26');
 });
 
-test('gives no date for games that are not out', () => {
-  expect(releaseDate({}, NOW)).toBe(null);
-  expect(releaseDate({ steam_release_date: NOW + 9 }, NOW)).toBe(null);
-  expect(releaseDate({ steam_release_date: NOW - 9, is_coming_soon: true }, NOW)).toBe(null);
+test.each([
+  ['no date', {}],
+  ['a date still to come', { steam_release_date: NOW + 9 }],
+  ['a "coming soon" label', { steam_release_date: NOW - 9, is_coming_soon: true }],
+])('gives no date for a game with %s', (_, release) => {
+  expect(releaseDate(release, NOW)).toBe(null);
 });

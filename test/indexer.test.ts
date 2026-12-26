@@ -93,8 +93,9 @@ test.each(['cat', 'the cat', 'e.t', '_START_ cat', '_START_ the cat'])(
   },
 );
 
-test('can search for every n-gram by its own text', () => {
-  for (const text of EVERY_NGRAM.filter((ngram) => !EDGE.test(ngram))) {
+test.each(EVERY_NGRAM.filter((ngram) => !EDGE.test(ngram)))(
+  'can search for "%s" by its own text',
+  (text) => {
     expect(tokenize(text).join(' ')).toBe(text);
-  }
-});
+  },
+);

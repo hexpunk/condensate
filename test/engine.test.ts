@@ -131,38 +131,38 @@ test('merges capitalizations in case-insensitive wildcards', async () => {
   ]);
 });
 
-test('ignores case in every kind of search', async () => {
-  const { engine: mixed } = build([
-    [1, 'Goat Farm', '2020-01-02'],
-    [2, 'GOATS FARM', '2020-01-03'],
-    [3, 'goats farm goat', '2020-01-04'],
-    [4, 'Dog', '2020-01-05'],
-  ]);
-  const games = async (content: string, caseInsensitive: boolean) =>
-    (await first(content, { caseInsensitive }, mixed))?.games;
-  expect(await games('goat', false)).toStrictEqual([1]);
-  for (const [content, count] of [
-    ['goat', 2],
-    ['[goat]', 2],
-    ['goats farm', 2],
-    ['goat *', 1],
-    ['goat_INF', 4],
-    ['goat_INF farm', 3],
-    ['(goats + dog)', 3],
-    ['(dog - * FARM)', 4],
-    ['(DOG / goat_INF)', 5],
-    ['(goats * 2)', 2],
-  ] as const) {
-    expect(await games(content, true), content).toStrictEqual([count]);
-    expect(
-      await games(
-        content.replace(/goats?|dog|farm/gi, (word) => word.toUpperCase()),
-        true,
-      ),
-      content,
-    ).toStrictEqual([count]);
+const { engine: anyCase } = build([
+  [1, 'Goat Farm', '2020-01-02'],
+  [2, 'GOATS FARM', '2020-01-03'],
+  [3, 'goats farm goat', '2020-01-04'],
+  [4, 'Dog', '2020-01-05'],
+]);
+
+test.each([
+  ['goat', 2],
+  ['[goat]', 2],
+  ['goats farm', 2],
+  ['goat *', 1],
+  ['goat_INF', 4],
+  ['goat_INF farm', 3],
+  ['(goats + dog)', 3],
+  ['(dog - * FARM)', 4],
+  ['(DOG / goat_INF)', 5],
+  ['(goats * 2)', 2],
+])('ignores case in "%s"', async (content, count) => {
+  const upper = content.replace(/goats?|dog|farm/gi, (word) => word.toUpperCase());
+  for (const spelling of [content, upper]) {
+    const series = await first(spelling, { caseInsensitive: true }, anyCase);
+    expect(series?.games, spelling).toStrictEqual([count]);
   }
-  const inflected = await first('goat_INF', { caseInsensitive: true }, mixed);
+});
+
+test('respects case unless told otherwise', async () => {
+  expect((await first('goat', {}, anyCase))?.games).toStrictEqual([1]);
+});
+
+test('merges the capitalizations of each inflection', async () => {
+  const inflected = await first('goat_INF', { caseInsensitive: true }, anyCase);
   expect(inflected?.children.map((child) => child.texts)).toStrictEqual([
     ['GOATS', 'goats'],
     ['Goat', 'goat'],
@@ -188,10 +188,12 @@ test('searches the start and end of names, as a share of names', async () => {
   expect(await appIds(engine, ['Goat Simulator _END_'], 2020, 2022)).toStrictEqual([1]);
 });
 
-test('combines n-grams', async () => {
-  expect((await first('(Goat + Farm)'))?.values).toStrictEqual([1 / 4, 1 / 2, 1]);
-  expect((await first('(Farm / Goat)'))?.values).toStrictEqual([0, null, 1]);
-  expect((await first('(Goat * 2)'))?.values).toStrictEqual([1 / 2, 0, 1]);
+test.each([
+  ['(Goat + Farm)', [1 / 4, 1 / 2, 1]],
+  ['(Farm / Goat)', [0, null, 1]],
+  ['(Goat * 2)', [1 / 2, 0, 1]],
+])('calculates "%s"', async (content, values) => {
+  expect((await first(content))?.values).toStrictEqual(values);
 });
 
 test('says when a total may count a game twice', async () => {
@@ -202,10 +204,12 @@ test('says when a total may count a game twice', async () => {
   expect((await first('(Goat / Goat)'))?.gamesExact).toBe(true);
 });
 
-test('smooths with a window cut off at the edges', () => {
-  expect(smooth([3, 6, 9, 0], 1)).toStrictEqual([4.5, 6, 5, 4.5]);
-  expect(smooth([2, null, 4], 1)).toStrictEqual([2, 3, 4]);
-  expect(smooth([1, 2], 0)).toStrictEqual([1, 2]);
+test.each([
+  [[3, 6, 9, 0], 1, [4.5, 6, 5, 4.5]],
+  [[2, null, 4], 1, [2, 3, 4]],
+  [[1, 2], 0, [1, 2]],
+])('smooths %j by %i, cutting off the window at the edges', (values, smoothing, expected) => {
+  expect(smooth(values, smoothing)).toStrictEqual(expected);
 });
 
 test('smooths only with the chosen years', async () => {
@@ -267,25 +271,31 @@ test('loads only 1-gram data for a one-word search', async () => {
   expect(loaded[0]).toMatch(/^chart\/1\//);
 });
 
-test('explains why a search found nothing', async () => {
-  const notice = async (content: string, extra: Partial<QueryOptions> = {}) =>
-    (await find(content, extra)).notices[0];
-  expect(await notice('Nope')).toBe('No game names contain “Nope” with that capitalization.');
-  expect(await notice('Simulator *', { caseInsensitive: true })).toBe(
+const notFound: [string, Partial<QueryOptions>, string][] = [
+  ['Nope', {}, 'No game names contain “Nope” with that capitalization.'],
+  ['_START_ [40,000]', {}, 'No game names contain “_START_ [40,000]”.'],
+  ['9999_INF_END_', {}, 'No game names contain “9999_INF_END_”.'],
+  ['_START_9999_INF', {}, 'No game names contain “_START_9999_INF”.'],
+  [
+    'Simulator *',
+    { caseInsensitive: true },
     'No game name from 2020–2022 has a word right after “Simulator”.',
-  );
-  expect(await notice('* Simulator', { yearStart: 2022 })).toBe(
+  ],
+  [
+    '* Simulator',
+    { yearStart: 2022 },
     'No game name from 2022 has a word right before “Simulator” with that capitalization.',
-  );
-  expect(await notice('[40,000] *')).toBe(
-    'No game name from 2020–2022 has a word right after “40,000”.',
-  );
-  for (const term of ['_START_ [40,000]', '9999_INF_END_', '_START_9999_INF']) {
-    expect(await notice(term)).toBe(`No game names contain “${term}”.`);
-  }
-  expect(await notice('_START_ Nope *')).toBe(
+  ],
+  ['[40,000] *', {}, 'No game name from 2020–2022 has a word right after “40,000”.'],
+  [
+    '_START_ Nope *',
+    {},
     'No game name from 2020–2022 matches “_START_ Nope *” with that capitalization.',
-  );
+  ],
+];
+
+test.each(notFound)('explains why "%s" found nothing', async (content, extra, message) => {
+  expect((await find(content, extra)).notices).toStrictEqual([message]);
 });
 
 test('reports missing and invalid terms without losing the rest', async () => {
