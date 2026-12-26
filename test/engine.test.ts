@@ -2,8 +2,8 @@ import { expect, test } from 'vitest';
 import { buildIndex } from '../src/indexer.ts';
 import { Engine, smooth } from '../web/engine.ts';
 import type { QueryOptions } from '../web/engine.ts';
-import { COMMON_PATH, MANIFEST_PATH, PAGE_GAMES } from '../web/index-format.ts';
-import type { Manifest } from '../web/index-format.ts';
+import { COMMON_PATH, MANIFEST_PATH, packDates, PAGE_GAMES } from '../web/index-format.ts';
+import type { Manifest, NameBlock } from '../web/index-format.ts';
 
 const at = (date: string) => Date.parse(`${date}T20:00:00Z`) / 1000;
 const NOW = at('2024-01-01');
@@ -107,6 +107,62 @@ test('ranks wildcards within the chosen years', async () => {
   expect(await labels('* *', { yearStart: 2022 })).toStrictEqual(['Goat Farm']);
 });
 
+test('breaks wildcard ties by the count over all years', async () => {
+  const { engine: tied } = build([
+    [1, 'Goat Farm', '2020-01-02'],
+    [2, 'Goat Simulator', '2020-01-03'],
+    [3, 'Goat Simulator', '2021-01-02'],
+  ]);
+  expect(await labels('Goat *', { yearEnd: 2020 }, tied)).toStrictEqual([
+    'Goat Simulator',
+    'Goat Farm',
+  ]);
+});
+
+test('counts only the top ten of a wildcard', async () => {
+  const { engine: many } = build(
+    [...'LKJIHGFEDCBA'].map((letter, i): GameRow => [i + 1, `Goat ${letter}`, '2020-01-02']),
+  );
+  const goats = await first('Goat *', {}, many);
+  expect(goats?.children.map((child) => child.label)).toStrictEqual(
+    [...'ABCDEFGHIJ'].map((letter) => `Goat ${letter}`),
+  );
+  expect(goats?.games).toStrictEqual([10]);
+  expect(goats?.gamesExact).toBe(false);
+});
+
+test('counts every capitalization but splits into the ten most common', async () => {
+  const spellings = [
+    'CATS',
+    'CATs',
+    'CAtS',
+    'CAts',
+    'CaTS',
+    'CaTs',
+    'CatS',
+    'Cats',
+    'cATS',
+    'cATs',
+  ];
+  const { engine: many } = build(
+    [...spellings, 'cats', 'cats', 'catS'].map((name, i): GameRow => [i + 1, name, '2020-01-02']),
+  );
+  const cats = await first('Cats', { caseInsensitive: true }, many);
+  expect(cats?.games).toStrictEqual([13]);
+  expect(cats?.children.map((child) => child.label)).toStrictEqual([
+    'cats',
+    ...spellings.slice(0, 9),
+  ]);
+});
+
+test('names a word with one capitalization by its real spelling', async () => {
+  expect(await first('simulator', { caseInsensitive: true })).toMatchObject({
+    label: 'Simulator',
+    type: 'ngram',
+    children: [],
+  });
+});
+
 test('merges capitalizations in case-insensitive wildcards', async () => {
   const { engine: mixed } = build([
     [1, 'Goat Simulator', '2020-01-02'],
@@ -169,6 +225,14 @@ test('merges the capitalizations of each inflection', async () => {
   ]);
 });
 
+test('finds the base form of an inflected word among the names', async () => {
+  const { engine: crafts } = build([
+    [1, 'Craft', '2020-01-02'],
+    [2, 'Crafting', '2020-01-03'],
+  ]);
+  expect(await labels('Crafting_INF', {}, crafts)).toStrictEqual(['Craft', 'Crafting']);
+});
+
 test('searches the start and end of names, as a share of names', async () => {
   expect((await first('_START_ Goat'))?.values).toStrictEqual([1 / 2, 0, 1]);
   expect((await first('Simulator _END_'))?.values).toStrictEqual([1 / 2, 1, 0]);
@@ -190,7 +254,9 @@ test('searches the start and end of names, as a share of names', async () => {
 
 test.each([
   ['(Goat + Farm)', [1 / 4, 1 / 2, 1]],
+  ['(Goat - Farm)', [1 / 4, -1 / 2, 0]],
   ['(Farm / Goat)', [0, null, 1]],
+  ['(Farm / Goat + Goat)', [1 / 4, null, 3 / 2]],
   ['(Goat * 2)', [1 / 2, 0, 1]],
 ])('calculates "%s"', async (content, values) => {
   expect((await first(content))?.values).toStrictEqual(values);
@@ -213,16 +279,52 @@ test.each([
 });
 
 test('smooths only with the chosen years', async () => {
-  expect((await first('Goat', { yearStart: 2021, smoothing: 1 }))?.values).toStrictEqual([
-    1 / 4,
-    1 / 4,
+  expect((await first('Simulator', { yearStart: 2022, smoothing: 1 }))?.values).toStrictEqual([0]);
+});
+
+test('smooths and clips each line of a split search', async () => {
+  const split = await first('* Simulator', { yearStart: 2021, smoothing: 1 });
+  expect(split?.children).toMatchObject([
+    { label: 'Farm Simulator', values: [1 / 2, 1 / 2], games: [1, 0] },
   ]);
+});
+
+test('leaves a gap for a year without games', async () => {
+  const { engine: gappy } = build([
+    [1, 'Goat', '2018-01-02'],
+    [2, 'Goat Farm', '2020-01-02'],
+  ]);
+  const goat = await first('Goat', { yearStart: 2018, yearEnd: 2020 }, gappy);
+  expect(goat?.values).toStrictEqual([1, null, 1 / 2]);
 });
 
 test('lists games in release order', async () => {
   expect(await appIds(engine, ['Goat', 'GOAT'], 2020, 2022)).toStrictEqual([2, 1, 4]);
   expect(await appIds(engine, ['Goat', 'GOAT'], 2021, 2022)).toStrictEqual([4]);
   expect(await appIds(engine, ['Goat Farm'], 2020, 2022)).toStrictEqual([4]);
+});
+
+test('lists games released on the same day by app id', async () => {
+  const { engine: sameDay } = build([
+    [9, 'Goat', '2020-01-02'],
+    [3, 'Farm', '2020-01-02'],
+    [5, 'Goat', '2020-01-02'],
+  ]);
+  expect(await appIds(sameDay, ['Goat', 'Farm'], 2020, 2020)).toStrictEqual([3, 5, 9]);
+});
+
+test('uses the stored words of a name when there are some', async () => {
+  // Browsers may split Japanese differently from the indexer. Here, the two can't agree.
+  const names: NameBlock = {
+    appIds: [1],
+    names: ['東京'],
+    days: packDates(['2020-01-02']),
+    phrases: { 0: [['Edo']] },
+  };
+  const { manifest: small } = build([[1, '東京', '2020-01-02']]);
+  const stored = new Engine(small, async (path) => (path === COMMON_PATH ? [] : names));
+  expect(await appIds(stored, ['Edo'], 2020, 2020)).toStrictEqual([1]);
+  expect(await appIds(stored, ['東京'], 2020, 2020)).toStrictEqual([]);
 });
 
 test('loads the games of a common word a page at a time', async () => {
@@ -247,6 +349,9 @@ test('loads the games of a common word a page at a time', async () => {
     '1.json',
     '2.json',
   ]);
+  const { engine: early, loaded: earlyLoads } = build(games);
+  expect(await appIds(early, ['The Game'], 2018, 2018)).toHaveLength(PAGE_GAMES);
+  expect(earlyLoads).toHaveLength(1);
   expect(await appIds(large, ['The Game'], 2020, 2020)).toStrictEqual([401, 402, 403, 404, 405]);
   expect(await appIds(large, ['The Goat'], 2018, 2020)).toStrictEqual([9000]);
   expect(loaded.at(-1)).toMatch(/^names\//);
@@ -302,4 +407,11 @@ test('reports missing and invalid terms without losing the rest', async () => {
   const { series, notices } = await find('Goat, Nope, a b c');
   expect(series).toHaveLength(1);
   expect(notices).toHaveLength(2);
+});
+
+test('searches for twelve terms at most', async () => {
+  const terms = Array.from({ length: 13 }, (_, i) => `(Goat * ${i + 1})`);
+  const { series, notices } = await find(terms.join());
+  expect(series.map((item) => item.label)).toStrictEqual(terms.slice(0, 12));
+  expect(notices).toStrictEqual(['Only the first 12 phrases are shown.']);
 });
