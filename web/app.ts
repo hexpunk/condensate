@@ -50,8 +50,9 @@ const table = byId('table', HTMLTableElement);
 
 const chart = new Chart(byId('chart', HTMLElement), toggle);
 
-let engine: Engine;
-let state: State;
+const manifest = JSON.parse(byId('manifest', HTMLScriptElement).text) as Manifest;
+const engine = new Engine(manifest, loadIndexFile);
+let state = stateFromUrl();
 let series: Series[] = [];
 /** The terms of combined lines that are split into their parts. */
 let expanded = new Set<string>();
@@ -390,27 +391,15 @@ window.addEventListener('popstate', () => {
   void load();
 });
 
-async function start(): Promise<void> {
-  const manifest = JSON.parse(byId('manifest', HTMLScriptElement).text) as Manifest;
-  engine = new Engine(manifest, loadIndexFile);
-  for (const input of [yearStartInput, yearEndInput]) {
-    input.min = String(engine.firstYear);
-    input.max = String(engine.lastYear);
-  }
-  const date = new Date(manifest.crawledAt * 1000).toLocaleDateString(undefined, {
-    dateStyle: 'long',
-  });
-  byId('footer', HTMLElement).textContent =
-    `${manifest.gameCount.toLocaleString()} released games from the Steam store, as of ${date}. ` +
-    'Not affiliated with Valve or Google.';
-  state = stateFromUrl();
-  form.inert = false;
-  await load();
+for (const input of [yearStartInput, yearEndInput]) {
+  input.min = String(engine.firstYear);
+  input.max = String(engine.lastYear);
 }
-
-try {
-  await start();
-} catch (error) {
-  console.error(error);
-  showNotices(['The data couldn’t be loaded. Reload the page to try again.']);
-}
+const crawled = new Date(manifest.crawledAt * 1000).toLocaleDateString(undefined, {
+  dateStyle: 'long',
+});
+byId('footer', HTMLElement).textContent =
+  `${manifest.gameCount.toLocaleString()} released games from the Steam store, as of ${crawled}. ` +
+  'Not affiliated with Valve or Google.';
+form.inert = false;
+await load();

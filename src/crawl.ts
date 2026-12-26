@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { RAW_PATH, DATA_DIR } from './paths.ts';
+import { DATA_DIR, RAW_PATH } from './paths.ts';
 import { fetchAllGames } from './steam.ts';
 
 /** A crawl that returns less than this share of Steam's own total is thrown away. */

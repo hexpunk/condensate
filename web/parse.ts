@@ -168,12 +168,9 @@ class Parser {
       this.position++;
     }
     checkLength(tokens.length);
-    const wildcards = tokens.filter((token) => token === null).length;
-    if (wildcards === 0) {
-      return { type: 'ngram', tokens: tokens as string[], inflect };
-    }
-    if (wildcards > 1 && wildcards < tokens.length) {
-      throw new QueryError('only one * is allowed beside other words');
+    const words = tokens.filter((token) => token !== null);
+    if (words.length === tokens.length) {
+      return { type: 'ngram', tokens: words, inflect };
     }
     if (inflect !== null) {
       throw new QueryError('* and _INF cannot be combined in one phrase');

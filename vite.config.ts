@@ -38,21 +38,16 @@ function searchIndex(): Plugin {
     // Previewing only serves what is already built.
     apply: (_config, { isPreview }) => !isPreview,
     config(_config, { command }) {
-      const manifest = join(INDEX_DIR, MANIFEST_PATH);
-      if (!existsSync(manifest)) {
+      if (!existsSync(join(INDEX_DIR, MANIFEST_PATH))) {
         throw new Error('There is no search index yet. Run `npm run data` first.');
       }
       // The development server can read the files where they are.
       address = command === 'serve' ? `/@fs${INDEX_DIR}` : `data/${hashFolder(INDEX_DIR)}`;
-      // Vite puts these in place of %DATA% and %MANIFEST% in index.html. Scripts must not use them,
-      // or a data update would make visitors download the scripts again.
-      return {
-        define: {
-          'import.meta.env.DATA': JSON.stringify(address),
-          'import.meta.env.MANIFEST': JSON.stringify(readFileSync(manifest, 'utf8')),
-        },
-      };
     },
+    transformIndexHtml: (html) =>
+      html
+        .replace('%DATA%', address)
+        .replace('%MANIFEST%', readFileSync(join(INDEX_DIR, MANIFEST_PATH), 'utf8')),
     writeBundle() {
       cpSync(INDEX_DIR, join(DIST_DIR, address), { recursive: true });
     },
@@ -95,7 +90,7 @@ export default defineConfig({
     target: 'es2024',
     modulePreload: { polyfill: false },
   },
-  server: { port: 8080, fs: { allow: [import.meta.dirname] } },
+  server: { port: 8080 },
   preview: { port: 8080 },
   plugins: [searchIndex(), precompress()],
 });

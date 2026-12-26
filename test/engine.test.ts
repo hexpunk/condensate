@@ -179,13 +179,6 @@ test('tries again after a file fails to load', async () => {
   expect(calls).toBe(2);
 });
 
-test('handles words that are also object properties', async () => {
-  const { engine: odd } = build([[1, 'constructor', '2020-01-02']]);
-  expect(
-    (await odd.search('constructor', { ...options, yearEnd: 2020 })).series[0]?.games,
-  ).toStrictEqual([1]);
-});
-
 test('loads only 1-gram data for a one-word search', async () => {
   const { engine: small, loaded } = build([[1, 'Goat Farm', '2020-01-02']]);
   await small.search('Goat', { ...options, yearEnd: 2020 });

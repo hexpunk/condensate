@@ -110,41 +110,32 @@ function byFrequency(a: Ngram, b: Ngram): number {
 
 /** Unpacks chart data as it is looked up. */
 class ChartTable {
-  private readonly shard: ChartShard;
   private readonly years: number;
-  private readonly byText: Map<string, YearCounts>;
+  private readonly byText: Map<string, { occurrences: YearCounts; repeats: YearCounts }>;
   private readonly byFolded: Map<string, string[]>;
+  private readonly foldedRepeats: Map<string, YearCounts>;
 
   constructor(shard: ChartShard, years: number) {
-    this.shard = shard;
     this.years = years;
-    this.byText = new Map(shard.ngrams);
+    this.byText = new Map(
+      shard.ngrams.map(([text, occurrences, repeats = []]) => [text, { occurrences, repeats }]),
+    );
     this.byFolded = Map.groupBy(this.byText.keys(), fold);
+    this.foldedRepeats = new Map(shard.foldedRepeats);
   }
 
-  /** Turns occurrences into games, given the repeats recorded for the text. */
-  private withoutRepeats(
-    occurrences: number[],
-    repeats: Record<string, YearCounts>,
-    text: string,
-  ): number[] {
-    // Object.hasOwn, because game names contain words like "constructor".
-    const extra = unpackYears(
-      Object.hasOwn(repeats, text) ? (repeats[text] ?? []) : [],
-      this.years,
-    );
+  private withoutRepeats(occurrences: number[], repeats: YearCounts): number[] {
+    const extra = unpackYears(repeats, this.years);
     return occurrences.map((count, year) => count - (extra[year] ?? 0));
   }
 
   exact(text: string): Ngram[] {
-    const pairs = this.byText.get(text);
-    if (!pairs) {
+    const found = this.byText.get(text);
+    if (!found) {
       return [];
     }
-    const occurrences = unpackYears(pairs, this.years);
-    return [
-      { text, occurrences, games: this.withoutRepeats(occurrences, this.shard.repeats, text) },
-    ];
+    const occurrences = unpackYears(found.occurrences, this.years);
+    return [{ text, occurrences, games: this.withoutRepeats(occurrences, found.repeats) }];
   }
 
   /** Every capitalization, most common first. */
@@ -156,7 +147,7 @@ class ChartTable {
 
   /** The number of games containing any capitalization, given the sum of their occurrences. */
   variantGames(text: string, occurrences: number[]): number[] {
-    return this.withoutRepeats(occurrences, this.shard.foldedRepeats, fold(text));
+    return this.withoutRepeats(occurrences, this.foldedRepeats.get(fold(text)) ?? []);
   }
 
   matching(test: (tokens: string[]) => boolean): Ngram[] {
@@ -228,9 +219,7 @@ export class Engine {
   private async replacements(tokens: (string | null)[], options: QueryOptions): Promise<Ngram[]> {
     const word = tokens.find((token) => token !== null);
     const path =
-      typeof word === 'string'
-        ? chartPath(tokens.length, shardOf(fold(word)))
-        : topPath(tokens.length);
+      word === undefined ? topPath(tokens.length) : chartPath(tokens.length, shardOf(fold(word)));
     const table = await this.chart(path);
     return table
       .matching((found) => tokens.every((token, i) => token === null || token === found[i]))

@@ -1,6 +1,6 @@
 import { make, makeSvg } from './dom.ts';
 
-export interface Line {
+interface Line {
   /** Tells the lines of one chart apart. */
   id: string;
   label: string;
@@ -209,7 +209,7 @@ export class Chart {
       svg.append(group);
       this.groups.set(line.id, [group]);
       const last = line.values.findLast((value) => value !== null);
-      if (last !== undefined && last !== null) {
+      if (last !== undefined) {
         labels.push({ line, y: y(last) });
       }
     }

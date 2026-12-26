@@ -23,7 +23,7 @@ import type {
   YearCounts,
 } from '../web/index-format.ts';
 import { fold, hasUnspacedScript, MAX_N, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
-import { RAW_PATH, INDEX_DIR } from './paths.ts';
+import { INDEX_DIR, RAW_PATH } from './paths.ts';
 import { releaseDate } from './steam.ts';
 import type { SteamGame, SteamRelease } from './steam.ts';
 
@@ -129,30 +129,37 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     [...new Set(group.flatMap((ngram) => [...ngram.games]))].sort((a, b) => a - b);
   /** Occurrences beyond the first in each game, counting the whole group as one n-gram. */
   const repeatsOf = (group: Ngram[]): YearCounts => {
+    const positions = allGames(group);
+    const total = group
+      .flatMap((ngram) => ngram.occurrences)
+      .reduce((sum, count) => sum + count, 0);
+    if (total === positions.length) {
+      return [];
+    }
     const repeats = noCounts();
     for (const { occurrences } of group) {
       for (const [year, count] of occurrences.entries()) {
         add(repeats, year, count);
       }
     }
-    for (const position of allGames(group)) {
+    for (const position of positions) {
       add(repeats, games[position]?.year ?? 0, -1);
     }
     return packYears(repeats);
   };
   const chartShard = (list: Ngram[]): ChartShard => {
-    const shard: ChartShard = { ngrams: [], repeats: {}, foldedRepeats: {} };
+    const shard: ChartShard = { ngrams: [], foldedRepeats: [] };
     for (const ngram of list) {
-      shard.ngrams.push([ngram.text, packYears(ngram.occurrences)]);
+      const occurrences = packYears(ngram.occurrences);
       const repeats = repeatsOf([ngram]);
-      if (repeats.length > 0) {
-        shard.repeats[ngram.text] = repeats;
-      }
+      shard.ngrams.push(
+        repeats.length > 0 ? [ngram.text, occurrences, repeats] : [ngram.text, occurrences],
+      );
     }
     for (const folded of new Set(list.map((ngram) => fold(ngram.text)))) {
       const repeats = repeatsOf(byFolded.get(folded) ?? []);
       if (repeats.length > 0) {
-        shard.foldedRepeats[folded] = repeats;
+        shard.foldedRepeats.push([folded, repeats]);
       }
     }
     return shard;

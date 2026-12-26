@@ -32,7 +32,7 @@ in one transaction.
 | `release_json` | Steam's release object, unchanged. Its fields are listed in `src/steam.ts` |
 | `first_seen`, `last_seen` | Start times of the first and latest crawls that included the game |
 
-Games that leave the store keep their row, with an old `last_seen`, and stay in the later stages.
+Games that leave the store keep their row, with an old `last_seen`, and stay in the search index.
 
 **`crawl`** has one row per completed crawl: `started_at`, `finished_at`, `reported_total` (Steam's own count)
 and `received`. All times in the raw data are Unix seconds.

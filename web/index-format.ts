@@ -7,7 +7,7 @@
  *   top/<n>.json            yearly counts for a search of only wildcards, like * or * *
  *   chart/<n>/<shard>.json  yearly counts of n-grams of length n containing the words whose hash is <shard>
  *   names/<shard>.json      the games containing those words, except common words
- *   common/<word>-<page>.json  the games containing one common word, a page at a time
+ *   common/<position>-<page>.json  the games containing one common word, a page at a time
  *
  * Years are counted from Manifest.firstYear. "Folded" means lower-cased.
  */
@@ -20,12 +20,10 @@ export const PAGE_GAMES = 200;
 export type YearCounts = number[];
 
 export interface ChartShard {
-  /** N-grams of one length, with their occurrences. */
-  ngrams: [text: string, occurrences: YearCounts][];
-  /** Occurrences beyond the first in each game, keyed by text. Left out when there are none. */
-  repeats: Record<string, YearCounts>;
-  /** The same across all capitalizations of an n-gram, keyed by folded text. */
-  foldedRepeats: Record<string, YearCounts>;
+  /** N-grams of one length. Repeats are occurrences beyond the first in each game. */
+  ngrams: [text: string, occurrences: YearCounts, repeats?: YearCounts][];
+  /** Repeats across all capitalizations of an n-gram. Left out when there are none. */
+  foldedRepeats: [folded: string, repeats: YearCounts][];
 }
 
 /** A word in more than PAGE_GAMES games. Its position in common.json names its files. */
