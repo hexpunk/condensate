@@ -280,7 +280,9 @@ test('explains why a search found nothing', async () => {
   expect(await notice('[40,000] *')).toBe(
     'No game name from 2020–2022 has a word right after “40,000”.',
   );
-  expect(await notice('_START_ [40,000]')).toBe('No game names contain “_START_ [40,000]”.');
+  for (const term of ['_START_ [40,000]', '9999_INF_END_', '_START_9999_INF']) {
+    expect(await notice(term)).toBe(`No game names contain “${term}”.`);
+  }
   expect(await notice('_START_ Nope *')).toBe(
     'No game name from 2020–2022 matches “_START_ Nope *” with that capitalization.',
   );

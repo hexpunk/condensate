@@ -109,7 +109,7 @@ export function smooth(values: (number | null)[], smoothing: number): (number | 
 
 /** Explains why a search found nothing. */
 function notFound(term: string, options: QueryOptions): string {
-  const words = term.replace(/_(?:START|END|INF)(?:_|\b)/g, '');
+  const words = term.replace(/_START_|_END_/g, ' ').replace(/_INF\b/g, '');
   const suffix =
     options.caseInsensitive || words.toLowerCase() === words.toUpperCase()
       ? ''
