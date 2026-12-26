@@ -63,8 +63,16 @@ test('reads the start and end of a name', () => {
   expect(parseTerm('_START_ * *')).toMatchObject({ tokens: ['_START_', null, null] });
   expect(parseTerm('_START_ * 2')).toMatchObject({ tokens: ['_START_', null, '2'] });
   expect(parseTerm('(_START_ Goat * 2)')).toMatchObject({ type: 'scale', factor: 2 });
-  for (const glued of ['_START_The', 'The_END_']) {
-    expect(() => parseTerm(glued), glued).toThrow(/need a space/);
+  for (const [glued, spaced] of [
+    ['_START_The', '_START_ The'],
+    ['The_END_', 'The _END_'],
+    ['_START_Craft_INF', '_START_ Craft_INF'],
+    ['Craft_INF_END_', 'Craft_INF _END_'],
+    ['_START_*', '_START_ *'],
+    ['_START_[40,000]', '_START_ [40,000]'],
+    ['(_START_The + The_END_)', '(_START_ The + The _END_)'],
+  ] as const) {
+    expect(parseTerm(glued), glued).toStrictEqual(parseTerm(spaced));
   }
   for (const misplaced of ['The _START_', '_END_ The', 'A _START_ B']) {
     expect(() => parseTerm(misplaced), misplaced).toThrow(/goes before/);

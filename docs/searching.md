@@ -10,7 +10,7 @@ measured against the number of names instead, so `_START_ The` is the percentage
 | `* Simulator` | The ten most common replacements for `*` within the chosen years |
 | `*`, `* *` | The ten most common words, or two-word phrases, within the chosen years |
 | `Craft_INF` | Every inflection: Craft, Crafts, Crafted, Crafting |
-| `_START_ The`, `Escape Room _END_` | Names that start or end with a word or two. `*` and `_INF` work here too |
+| `_START_ The`, `Escape Room _END_` | Names that start or end with a word or two. The space is optional, and `*` and `_INF` work here too |
 | `(Cat + Cats)`, `(War - World War)` | Add or subtract |
 | `(Dungeon / Dungeons)` | Divide |
 | `(Goat * 10)` | Multiply by a number |

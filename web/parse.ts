@@ -45,7 +45,9 @@ function lex(term: string): Lexeme[] {
   const syntax = /\[([^\]]*)\]|([()+/*]|(?<=^|[\s)\]])-(?=$|[\s([]))|([^\s()+/*[\]]+)/;
   // Smileys come first, because some contain operators.
   const pattern = new RegExp(`(${SMILEY.source})|${syntax.source}`, 'gu');
-  for (const match of term.matchAll(pattern)) {
+  // The space beside _START_ and _END_ is optional.
+  const spaced = term.replace(/_START_|_END_/g, ' $& ');
+  for (const match of spaced.matchAll(pattern)) {
     const [, smiley, literal = smiley, op, text] = match;
     if (literal !== undefined) {
       lexemes.push({ kind: 'literal', value: literal });
@@ -147,9 +149,6 @@ class Parser {
         tokens.push(lexeme.value);
       } else if (lexeme?.kind === 'text') {
         let { value } = lexeme;
-        if (value.includes(START) || value.includes(END)) {
-          throw new QueryError('_START_ and _END_ need a space between them and the words');
-        }
         if (POS_TAG.test(value)) {
           throw new QueryError('part-of-speech tags are not supported');
         }
