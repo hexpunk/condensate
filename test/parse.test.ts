@@ -33,7 +33,8 @@ const searches: [string, Expr][] = [
   // Symbols that are text
   ['Half-Life', word('Half', 'Life')],
   ['C++', word('C')],
-  ['[and/or]', word('and', 'or')],
+  ['[C++]', word('C')],
+  ['½ Life', word('½', 'Life')],
   // Smileys
   ['10mg :)', word('10mg', ':)')],
   ['[:)]', word(':)')],
@@ -46,6 +47,8 @@ const searches: [string, Expr][] = [
   ['_START_ The', word('_START_', 'The')],
   ['Escape Room _END_', word('Escape', 'Room', '_END_')],
   ['_START_ [Warhammer 40,000]', word('_START_', 'Warhammer', '40,000')],
+  ['[_START_ The]', word('_START_', 'The')],
+  ['[Escape Room _END_]', word('Escape', 'Room', '_END_')],
   ['* _END_', wildcard(null, '_END_')],
   ['_START_ * *', wildcard('_START_', null, null)],
   ['_START_ * 2', wildcard('_START_', null, '2')],
@@ -63,6 +66,7 @@ test.each([
   ['Craft_INF_END_', 'Craft_INF _END_'],
   ['_START_*', '_START_ *'],
   ['_START_[40,000]', '_START_ [40,000]'],
+  ['[_START_The]', '_START_ The'],
   ['(_START_The + The_END_)', '(_START_ The + The _END_)'],
 ])('reads "%s" as "%s"', (glued, spaced) => {
   expect(parseTerm(glued)).toStrictEqual(parseTerm(spaced));
@@ -84,6 +88,9 @@ test.each([
   ['_END_ The', /goes before/],
   ['A _START_ B', /goes before/],
   ['_START_ The _END_', /only one/],
+  ['[and/or]', /don’t cross/],
+  ['[Goat (Farm)]', /don’t cross/],
+  ['a/b/c/', /don’t cross/],
 ])('explains why it cannot search for "%s"', (term, message) => {
   expect(() => parseTerm(term)).toThrow(message);
 });

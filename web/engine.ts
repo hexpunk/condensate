@@ -13,7 +13,7 @@ import {
 } from './index-format.ts';
 import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './index-format.ts';
 import { inflections } from './inflect.ts';
-import { parseTerm, QueryError, splitQuery } from './parse.ts';
+import { parseTerm, QueryError, readTerm, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
 import { fold, isEdge, ngramsOf, tokenizePhrases, wordsOf } from './tokenize.ts';
 
@@ -105,6 +105,15 @@ export function smooth(values: (number | null)[], smoothing: number): (number | 
     }
     return count === 0 ? null : sum / count;
   });
+}
+
+const orList = new Intl.ListFormat('en', { type: 'disjunction' });
+
+/** Explains that a search went without symbols that no word contains. */
+function ignoredNote(term: string, symbols: string[]): string {
+  const list = orList.format(symbols.map((symbol) => `“${symbol}”`));
+  const pronoun = symbols.length === 1 ? 'it' : 'them';
+  return `Names are indexed without ${list}, so “${term}” is searched without ${pronoun}.`;
 }
 
 /** Explains why a search found nothing. */
@@ -367,8 +376,7 @@ export class Engine {
     return values.slice(options.yearStart - this.firstYear, options.yearEnd - this.firstYear + 1);
   }
 
-  private async series(term: string, options: QueryOptions): Promise<Series | null> {
-    const expr = parseTerm(term);
+  private async series(term: string, expr: Expr, options: QueryOptions): Promise<Series | null> {
     const { values, groups } = await this.evaluate(expr, options);
     // An n-gram used twice, as in (a / (a + b)), only counts once towards the games.
     const distinct = [
@@ -423,18 +431,22 @@ export class Engine {
     options: QueryOptions,
   ): Promise<{ series: Series[]; notices: string[] }> {
     const terms = splitQuery(content);
-    const results = await Promise.all(
-      terms.slice(0, MAX_TERMS).map(async (term) => {
-        try {
-          return (await this.series(term, options)) ?? notFound(term, options);
-        } catch (error) {
-          if (error instanceof QueryError) {
-            return `Couldn’t search “${term}”: ${error.message}.`;
+    const results = (
+      await Promise.all(
+        terms.slice(0, MAX_TERMS).map(async (term) => {
+          try {
+            const { expr, ignored } = readTerm(term);
+            const found = (await this.series(term, expr, options)) ?? notFound(term, options);
+            return ignored.length === 0 ? [found] : [found, ignoredNote(term, ignored)];
+          } catch (error) {
+            if (error instanceof QueryError) {
+              return [`Couldn’t search “${term}”: ${error.message}.`];
+            }
+            throw error;
           }
-          throw error;
-        }
-      }),
-    );
+        }),
+      )
+    ).flat();
     const notices = results.filter((result) => typeof result === 'string');
     if (terms.length > MAX_TERMS) {
       notices.unshift(`Only the first ${MAX_TERMS} phrases are shown.`);

@@ -403,6 +403,23 @@ test.each(notFound)('explains why "%s" found nothing', async (content, extra, me
   expect((await find(content, extra)).notices).toStrictEqual([message]);
 });
 
+test.each([
+  ['Goat++', ['Names are indexed without “+”, so “Goat++” is searched without it.']],
+  ['[Goat/]', ['Names are indexed without “/”, so “[Goat/]” is searched without it.']],
+  [
+    '[Goat (+/)]',
+    ['Names are indexed without “(”, “+”, “/”, or “)”, so “[Goat (+/)]” is searched without them.'],
+  ],
+  [
+    '([Goat+] + Farm)',
+    ['Names are indexed without “+”, so “([Goat+] + Farm)” is searched without it.'],
+  ],
+  ['Goat + Farm', []],
+  ['[:)]', ['No game names contain “[:)]”.']],
+])('says which symbols "%s" is searched without', async (content, messages) => {
+  expect((await find(content)).notices).toStrictEqual(messages);
+});
+
 test('reports missing and invalid terms without losing the rest', async () => {
   const { series, notices } = await find('Goat, Nope, a b c');
   expect(series).toHaveLength(1);

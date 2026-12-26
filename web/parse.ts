@@ -1,4 +1,4 @@
-import { END, isEdge, MAX_N, SMILEY, START, tokenize } from './tokenize.ts';
+import { END, isEdge, MAX_N, SMILEY, START, tokenize, tokenizePhrases } from './tokenize.ts';
 
 export type Expr =
   | { type: 'ngram'; tokens: string[]; inflect: number | null }
@@ -12,6 +12,9 @@ interface Lexeme {
   kind: 'op' | 'text' | 'literal';
   value: string;
 }
+
+/** Operators that can be searched as text, in [brackets] or as in C++, though no word contains them. */
+const OPERATOR_SYMBOLS = /[+/*()]/g;
 
 const POS_TAG = /(^|[^_])_(NOUN|PROPN|VERB|ADJ|ADV|PRON|DET|ADP|NUM|CONJ|PRT|ROOT|START|END)_?$/;
 
@@ -81,6 +84,8 @@ function checkPhrase(tokens: (string | null)[]): void {
 class Parser {
   readonly lexemes: Lexeme[];
   position = 0;
+  /** Symbols that were meant as text but that no word contains, so the search goes without them. */
+  readonly ignored = new Set<string>();
 
   constructor(lexemes: Lexeme[]) {
     this.lexemes = lexemes;
@@ -144,7 +149,24 @@ class Parser {
     for (;;) {
       const lexeme = this.lexemes[this.position];
       if (lexeme?.kind === 'literal') {
-        tokens.push(...tokenize(lexeme.value));
+        // No word contains _START_ or _END_, so they keep their meaning inside brackets.
+        for (const part of lexeme.value.split(/(_START_|_END_)/)) {
+          const phrases = isEdge(part) ? [[part]] : tokenizePhrases(part);
+          if (phrases.length > 1) {
+            throw new QueryError(
+              'n-grams don’t cross the symbols that split a name, like / and ( )',
+            );
+          }
+          const words = phrases.flat();
+          // Smileys like :) are the only words with these symbols.
+          const kept = words.join(' ');
+          for (const symbol of part.match(OPERATOR_SYMBOLS) ?? []) {
+            if (!kept.includes(symbol)) {
+              this.ignored.add(symbol);
+            }
+          }
+          tokens.push(...words);
+        }
       } else if (lexeme?.kind === 'text' && isEdge(lexeme.value)) {
         tokens.push(lexeme.value);
       } else if (lexeme?.kind === 'text') {
@@ -189,20 +211,26 @@ class Parser {
   }
 }
 
-export function parseTerm(term: string): Expr {
+/** Reads a search term, and lists the symbols in it that are searched without, like the + in C++. */
+export function readTerm(term: string): { expr: Expr; ignored: string[] } {
   const parser = new Parser(lex(term));
   try {
     const expr = parser.sum();
     if (parser.position < parser.lexemes.length) {
       throw new QueryError('an operator is missing or out of place');
     }
-    return expr;
+    return { expr, ignored: [...parser.ignored] };
   } catch (error) {
     // Like Google, guess whether symbols are operators. "C++" has them attached and doesn't
     // parse as arithmetic, so search the text instead.
     if (error instanceof QueryError && /[+/]/.test(term) && !/[()[\]*_]|\s[+/]|[+/]\s/.test(term)) {
-      return new Parser([{ kind: 'literal', value: term }]).phrase();
+      const text = new Parser([{ kind: 'literal', value: term }]);
+      return { expr: text.phrase(), ignored: [...text.ignored] };
     }
     throw error;
   }
+}
+
+export function parseTerm(term: string): Expr {
+  return readTerm(term).expr;
 }

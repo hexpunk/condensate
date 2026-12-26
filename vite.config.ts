@@ -49,7 +49,12 @@ function searchIndex(): Plugin {
         .replace('%DATA%', address)
         .replace('%MANIFEST%', readFileSync(join(INDEX_DIR, MANIFEST_PATH), 'utf8')),
     writeBundle() {
-      cpSync(INDEX_DIR, join(DIST_DIR, address), { recursive: true });
+      // The manifest is already in the page.
+      const manifest = join(INDEX_DIR, MANIFEST_PATH);
+      cpSync(INDEX_DIR, join(DIST_DIR, address), {
+        recursive: true,
+        filter: (source) => source !== manifest,
+      });
     },
   };
 }

@@ -9,6 +9,8 @@ const TRADEMARKS = /[™®©℠]/g;
 /** NFKC would turn this one into a space and a combining accent, so it is replaced before. */
 const ACUTE = /´/g;
 const APOSTROPHES = /[‘’ʼ`]/g;
+/** NFKC would split these into digits and a slash, turning 2½ into 21⁄2, so they skip it. */
+const FRACTIONS = /([¼½¾⅐-⅟↉])/u;
 
 /** A smiley standing alone, like :) or ;-P, or a <3. */
 export const SMILEY = /(?<!\S)(?:[:;=]['-]?[()DPpOo3/\\|]|<3)(?!\S)/u;
@@ -31,7 +33,9 @@ export function tokenizePhrases(text: string): string[][] {
   const normalized = text
     .replace(TRADEMARKS, ' ')
     .replace(ACUTE, "'")
-    .normalize('NFKC')
+    .split(FRACTIONS)
+    .map((part, i) => (i % 2 === 1 ? part : part.normalize('NFKC')))
+    .join('')
     .replace(APOSTROPHES, "'");
   const phrases: string[][] = [[]];
   for (const match of normalized.matchAll(LEXER)) {

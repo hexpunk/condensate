@@ -28,6 +28,8 @@ const cases: [string, string[][]][] = [
   ['Ys VIII -Lacrimosa- of DANA', [['Ys', 'VIII'], ['Lacrimosa'], ['of', 'DANA']]],
   ['Dungeons & Dragons', [['Dungeons', '&', 'Dragons']]],
   ['Tool v2.0', [['Tool', 'v2.0']]],
+  ['INFECT½', [['INFECT½']]],
+  ['Monkey Island 2½', [['Monkey', 'Island', '2½']]],
   ['东方 Project', [['东方', 'Project']]],
   ['!!!', []],
 ];
