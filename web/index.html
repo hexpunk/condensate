@@ -33,8 +33,28 @@
         </div>
         <div class="controls">
           <span class="years">
-            <label>From <input id="year-start" type="number" required /></label>
-            <label>to <input id="year-end" type="number" required /></label>
+            <label
+              >From
+              <span class="spinner"
+                ><input id="year-start" type="number" required /><button
+                  type="button"
+                  class="up"
+                  tabindex="-1"
+                  aria-hidden="true"
+                ></button
+                ><button type="button" class="down" tabindex="-1" aria-hidden="true"></button></span
+            ></label>
+            <label
+              >to
+              <span class="spinner"
+                ><input id="year-end" type="number" required /><button
+                  type="button"
+                  class="up"
+                  tabindex="-1"
+                  aria-hidden="true"
+                ></button
+                ><button type="button" class="down" tabindex="-1" aria-hidden="true"></button></span
+            ></label>
           </span>
           <label><input id="case-insensitive" type="checkbox" /> Case-insensitive</label>
           <label

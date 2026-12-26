@@ -394,6 +394,21 @@ window.addEventListener('popstate', () => {
 for (const input of [yearStartInput, yearEndInput]) {
   input.min = String(engine.firstYear);
   input.max = String(engine.lastYear);
+  // The arrows beside the box, which stand in for the browser's own.
+  input.parentElement?.addEventListener('click', ({ target }) => {
+    if (!(target instanceof HTMLButtonElement)) {
+      return;
+    }
+    const before = input.value;
+    if (target.className === 'up') {
+      input.stepUp();
+    } else {
+      input.stepDown();
+    }
+    if (input.value !== before) {
+      submit();
+    }
+  });
 }
 const crawled = new Date(manifest.crawledAt * 1000).toLocaleDateString(undefined, {
   dateStyle: 'long',
