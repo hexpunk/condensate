@@ -5,7 +5,7 @@ import { Engine } from '../web/engine.ts';
 import type { QueryOptions, Series } from '../web/engine.ts';
 import { MANIFEST_PATH } from '../web/index-format.ts';
 import type { Manifest } from '../web/index-format.ts';
-import { fold, ngramsOf, normalize, SMILEY, tokenizePhrases } from '../web/tokenize.ts';
+import { fold, ngramsOf, normalizeQuery, SMILEY, tokenizePhrases } from '../web/tokenize.ts';
 
 /**
  * Searches for made-up names full of unusual characters, checked against counts made directly
@@ -217,10 +217,13 @@ test.prop([world, fc.array(cut, { minLength: 1, maxLength: 20 }), fc.boolean()])
       const chars = [...games[game % games.length]!.name];
       const start = from % chars.length;
       const piece = chars.slice(start, start + 1 + (to % (chars.length - start))).join('');
-      // An empty search has nothing to explain, but empty brackets do. ™ and ® count as spaces, so
-      // the - in "Goat ®-" stands alone.
-      const text = normalize(piece);
-      if (/[()[\]/*+,]|(?:^|\s)-(?:\s|$)/.test(text) || text.trim() === '') {
+      // Operators need a space on each side, and a wildcard is a * that isn't between letters or
+      // digits. An empty search has nothing to explain, but empty brackets do.
+      const text = normalizeQuery(piece);
+      if (
+        /[()[\],]|(?:^|\s)[-+/*](?:\s|$)|(?<![\p{L}\p{N}])\*|\*(?![\p{L}\p{N}])/u.test(text) ||
+        text.trim() === ''
+      ) {
         continue;
       }
       const bare = await engine.search(piece, options(caseInsensitive));
@@ -257,8 +260,8 @@ const tree = fc.letrec<{ tree: Tree }>((tie) => ({
 const spacing = fc.array(fc.constantFrom('', ' ', '  ', '\t'), { minLength: 64, maxLength: 64 });
 
 /**
- * Writes a tree out as a search, with as few parentheses as it needs and sometimes more. + and -
- * need a space or a parenthesis on each side, so "a+b" isn't read as text.
+ * Writes a tree out as a search, with as few parentheses as it needs and sometimes more. Operators
+ * need a space on each side, or "a+b" is text.
  */
 function write(node: Tree, leaves: string[], gaps: string[], extra: boolean[]): string {
   let n = 0;
@@ -273,10 +276,9 @@ function write(node: Tree, leaves: string[], gaps: string[], extra: boolean[]): 
       // A smiley touching a parenthesis isn't one, so smileys go in brackets.
       text = t.brackets || leaf.split(' ').some((token) => SMILEY.test(token)) ? `[${leaf}]` : leaf;
     } else if (t.type === 'scale') {
-      text = `${go(t.left, 2, false)}${gap()}*${gap()}${t.factor}`;
+      text = `${go(t.left, 2, false)}${needed()}*${needed()}${t.factor}`;
     } else {
-      const space = t.op === '/' ? gap : needed;
-      text = `${go(t.left, level(t), false)}${space()}${t.op}${space()}${go(t.right, level(t), true)}`;
+      text = `${go(t.left, level(t), false)}${needed()}${t.op}${needed()}${go(t.right, level(t), true)}`;
     }
     const wrap = level(t) < parent || (right && level(t) === parent) || extra[n % extra.length];
     return wrap ? `(${gap()}${text}${gap()})` : text;

@@ -11,7 +11,7 @@ measured against the number of names instead, so `_START_ The` is the percentage
 | `*`, `* *` | The ten most common words, or two-word phrases, within the chosen years |
 | `Craft_INF` | Every inflection: Craft, Crafts, Crafted, Crafting. Common adjectives work too: Strong, Stronger, Strongest |
 | `_START_ The`, `Escape Room _END_` | Names that start or end with a word or two. The space is optional, and `*` and `_INF` work here too. `_START_`, `_END_` and `_INF` can be lower case |
-| `(Cat + Cats)`, `(War - World War)` | Add or subtract. `+` and `-` need a space on each side, so `Cave Story+` and `Half-Life` are text |
+| `(Cat + Cats)`, `(War - World War)` | Add or subtract |
 | `(Dungeon / Dungeons)` | Divide |
 | `(Goat * 10)` | Multiply by a number |
 | `[C++]` | Stop symbols from acting as operators. Names are indexed without `+` and `*`, so these are left out of the search, and the page says so. Brackets also protect commas and smileys inside parentheses, as in `([:)] + [:D])`. `_START_`, `_END_` and `_INF` still work inside |
@@ -19,7 +19,10 @@ measured against the number of names instead, so `_START_ The` is the percentage
 - Names are split into phrases at symbols like `/ ; | ~ ( ) [ ] 「」 ・`, at dashes with a space beside them
   and at `-` touching a space, as in "Ys -Origin-". A 2-gram never crosses one, so the page says so when a
   search does, as in `STEINS;GATE`.
-- `*` between two letters is text, as in `Gal*Gun`. Anywhere else it is a wildcard or multiplies.
+- `+`, `-`, `/` and `*` only act as operators with a space on each side. Without one they are text, as in
+  `Cave Story+`, `Half-Life`, `AC/DC` and `Gal*Gun`, so `(Cats)/(Dogs)` and `(Goat*10)` don't divide or multiply.
+  A parenthesis doesn't count as a space, and neither does a symbol that names are indexed without, like `™`.
+- A `*` that isn't between letters or digits is a wildcard, as in `*Simulator` or `(* Simulator)`.
 - Full-width symbols typed with a Chinese or Japanese keyboard, like `（` `＋` `，`, work like their usual forms.
 - Searches are case-sensitive unless **Case-insensitive** is ticked. It applies to every kind of search. With
   `*` and `_INF`, all capitalizations of a phrase count as one result.

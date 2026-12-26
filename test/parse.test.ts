@@ -39,8 +39,10 @@ const searches: [string, Expr][] = [
   ['* *', wildcard(null, null)],
   ['* 2', wildcard(null, '2')],
   ['(Goat * 10)', { type: 'scale', left: word('Goat'), factor: 10 }],
-  ['(Goat*10)', { type: 'scale', left: word('Goat'), factor: 10 }],
   ['(Goat * 1,000)', { type: 'scale', left: word('Goat'), factor: 1000 }],
+  ['(* Simulator)', wildcard(null, 'Simulator')],
+  ['*Simulator', wildcard(null, 'Simulator')],
+  ['(Goat*)', wildcard('Goat', null)],
   // Symbols that are text
   ['Half-Life', word('Half', 'Life')],
   ['C++', word('C')],
@@ -50,6 +52,12 @@ const searches: [string, Expr][] = [
   ['Cave Story+ _END_', word('Cave', 'Story', '_END_')],
   ['(Cat+Cats)', word('Cat', 'Cats')],
   ['Gal*Gun', word('Gal', 'Gun')],
+  // Operators need a typed space on each side
+  ['(Goat*10)', word('Goat', '10')],
+  ['2*3', word('2', '3')],
+  ['HOPE -™', word('HOPE')],
+  ['HOPE -®', word('HOPE')],
+  ['Goat\u3000+\u3000Cat', { type: 'binary', op: '+', left: word('Goat'), right: word('Cat') }],
   ['神 々', word('神', '々')],
   ['-Origin-', word('Origin')],
   ['Warhammer 40,000', word('Warhammer', '40,000')],
@@ -131,7 +139,14 @@ test.each([
   ['_START_ The _END_', /only one/],
   ['[and/or]', /don’t cross/],
   ['[Goat (Farm)]', /don’t cross/],
-  ['a/b/c/', /\/ needs a phrase on each side/],
+  ['a/b/c/', /To divide, put a space on each side of \//],
+  ['Cats/Dogs', /To divide, put a space on each side of \//],
+  ['(a)-(b)', /- needs a space on each side/],
+  ['(a) +(b)', /\+ needs a space on each side/],
+  ['(Cats)/(Dogs)', /\/ needs a space on each side/],
+  ['Cats/(Dogs)', /\/ needs a space on each side/],
+  ['(Cats)/Dogs', /\/ needs a space on each side/],
+  ['Goat* 10', /one or two words/],
 ])('explains why it cannot search for "%s"', (term, message) => {
   expect(() => parseTerm(term)).toThrow(message);
 });

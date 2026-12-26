@@ -1,4 +1,4 @@
-import { END, isEdge, MAX_N, normalize, SMILEY, START, tokenizePhrases } from './tokenize.ts';
+import { END, isEdge, MAX_N, normalizeQuery, SMILEY, START, tokenizePhrases } from './tokenize.ts';
 
 export type Expr =
   | { type: 'ngram'; tokens: string[]; inflect: number | null }
@@ -9,7 +9,7 @@ export type Expr =
 export class QueryError extends Error {}
 
 interface Lexeme {
-  kind: 'op' | 'text' | 'literal';
+  kind: 'op' | 'wildcard' | 'text' | 'literal';
   value: string;
   /** Where it is in the term, brackets included. */
   start: number;
@@ -17,20 +17,24 @@ interface Lexeme {
 }
 
 /**
- * In order: a smiley, which can contain operators; [text in brackets]; an operator; text; and a
- * bracket on its own. A hyphen or + is only an operator when it stands alone, so "Half-Life" and
- * "Cave Story+" are text. So is * between letters, as in "Gal*Gun".
+ * In order: a smiley, which can contain operators; [text in brackets]; a parenthesis, or an
+ * operator with a space on each side; a * touching something, which can only be a wildcard; text;
+ * and a bracket on its own. An operator without spaces is text, as in "Half-Life", "Cave Story+",
+ * "AC/DC" and "Gal*Gun". One at the start or end has no phrase on that side, which the parser says.
  */
 const SYNTAX = new RegExp(
   [
     `(${SMILEY.source})`,
     String.raw`\[([^\]]*)\]`,
-    String.raw`([()/]|(?<=^|[\s)\]])[-+](?=$|[\s([])|(?<!\p{L})\*|\*(?!\p{L}))`,
-    String.raw`((?:[^\s()/*+[\]]|\+|(?<=\p{L})\*(?=\p{L}))+)`,
+    String.raw`([()]|(?<=^|\s)[-+/*](?=$|\s))`,
+    String.raw`((?<![\p{L}\p{N}])\*|\*(?![\p{L}\p{N}]))`,
+    String.raw`((?:[^\s()*[\]]|(?<=[\p{L}\p{N}])\*(?=[\p{L}\p{N}]))+)`,
     String.raw`([[\]])`,
   ].join('|'),
   'gu',
 );
+/** An operator that touches what is next to it, so it can't be one. */
+const UNSPACED_OPERATOR = /^[-+/]|[-+/]$/;
 /** Operators that can be text, as in [and/or] or C++, though no word contains them. */
 const OPERATOR_SYMBOLS = /[+/*()]/g;
 const EDGES = /_START_|_END_/gi;
@@ -68,7 +72,7 @@ function splitOnCommas(chars: string[], brackets: boolean): { terms: string[]; o
 
 /** Splits a query into its terms, at commas outside [brackets] and numbers. */
 export function splitQuery(content: string): string[] {
-  const chars = [...normalize(content)];
+  const chars = [...normalizeQuery(content)];
   const bracketed = splitOnCommas(chars, true);
   // An unclosed [ doesn't swallow the commas after it. Its own term reports it instead.
   const { terms } = bracketed.open ? splitOnCommas(chars, false) : bracketed;
@@ -83,12 +87,14 @@ function lex(term: string): { text: string; lexemes: Lexeme[] } {
   const text = term.replace(EDGES, (edge) => ` ${edge.toUpperCase()} `);
   const lexemes: Lexeme[] = [];
   for (const match of text.matchAll(SYNTAX)) {
-    const [whole, smiley, literal = smiley, op, word, bracket] = match;
+    const [whole, smiley, literal = smiley, op, wildcard, word, bracket] = match;
     const place = { start: match.index, end: match.index + whole.length };
     if (literal !== undefined) {
       lexemes.push({ kind: 'literal', value: literal, ...place });
     } else if (op !== undefined) {
       lexemes.push({ kind: 'op', value: op, ...place });
+    } else if (wildcard !== undefined) {
+      lexemes.push({ kind: 'wildcard', value: wildcard, ...place });
     } else if (word !== undefined) {
       lexemes.push({ kind: 'text', value: word, ...place });
     } else if (bracket === '[') {
@@ -256,7 +262,12 @@ class Parser {
           addPiece(piece);
         }
       } else if (lexeme?.kind === 'text') {
+        if (/^[-+/]$/.test(lexeme.value)) {
+          throw new QueryError(spacing(lexeme.value));
+        }
         addPiece(lexeme.value);
+      } else if (lexeme?.kind === 'wildcard') {
+        tokens.push(null);
       } else if (
         this.op() === '*' &&
         !(tokens.some((token) => !isEdge(token)) && this.numberAt(this.position + 1) !== null)
@@ -318,24 +329,39 @@ class Parser {
       }
       // A wildcard stands for a word.
       typed +=
-        lexeme.kind === 'op' ? 'x' : lexeme.value.replace(EDGES, ' ').replace(INFLECTION, '');
+        lexeme.kind === 'op' || lexeme.kind === 'wildcard'
+          ? 'x'
+          : lexeme.value.replace(EDGES, ' ').replace(INFLECTION, '');
     }
     if (tokenizePhrases(typed).length > 1) {
+      const divide = typed.includes('/') ? '. To divide, put a space on each side of /' : '';
       throw new QueryError(
-        'n-grams don’t cross the symbols that split a name, like / ; | ~ and ( )',
+        `n-grams don’t cross the symbols that split a name, like / ; | ~ and ( )${divide}`,
       );
     }
   }
 }
 
+function spacing(symbol: string): string {
+  return `${symbol} needs a space on each side to be an operator`;
+}
+
 /** Reads a search term, and lists the symbols in it that are searched without, like the + in C++. */
 export function readTerm(term: string): { expr: Expr; ignored: string[] } {
-  const { text, lexemes } = lex(normalize(term));
+  const { text, lexemes } = lex(normalizeQuery(term));
   checkParentheses(lexemes);
   const parser = new Parser(text, lexemes);
   const expr = parser.sum();
   if (parser.position < lexemes.length) {
-    throw new QueryError('an operator is missing or out of place');
+    // As in "(Cats)/(Dogs)", where the / is text.
+    const around = [lexemes[parser.position - 1], lexemes[parser.position]];
+    const unspaced = around
+      .filter((lexeme) => lexeme?.kind === 'text')
+      .map((lexeme) => UNSPACED_OPERATOR.exec(lexeme?.value ?? '')?.[0])
+      .find((symbol) => symbol !== undefined);
+    throw new QueryError(
+      unspaced === undefined ? 'an operator is missing or out of place' : spacing(unspaced),
+    );
   }
   return { expr, ignored: [...parser.ignored] };
 }

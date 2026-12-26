@@ -42,6 +42,30 @@ export function normalize(text: string): string {
     .replace(APOSTROPHES, "'");
 }
 
+/** Whether normalize() would turn a character that isn't a space into one, as with ™ or ¨. */
+function becomesSpace(char: string): boolean {
+  return !/\s/u.test(char) && /\s/u.test(normalize(char));
+}
+
+/**
+ * Like normalize(), but leaves alone the characters it would turn into spaces, so that only spaces
+ * typed as spaces separate a search's operators. Tokenizing the words still turns them into spaces.
+ */
+export function normalizeQuery(text: string): string {
+  const parts: string[] = [];
+  let current = '';
+  for (const char of text) {
+    if (becomesSpace(char)) {
+      parts.push(normalize(current), char);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  parts.push(normalize(current));
+  return parts.join('');
+}
+
 /** Splits text into phrases, each a list of case-preserved tokens. N-grams never cross phrases. */
 export function tokenizePhrases(text: string): string[][] {
   const phrases: string[][] = [[]];
