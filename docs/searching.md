@@ -14,8 +14,8 @@ The chart shows, for each year, the percentage of all n-grams of the same length
 | `(Goat * 10)` | Multiply by a number |
 | `[and/or]` | Treat symbols as text. This also protects commas, as in `[40,000]` |
 
-- Searches are case-sensitive unless **Case-insensitive** is ticked. With it ticked, `*`
-  counts all capitalizations of a phrase as one result. It doesn't apply to phrases that use `_INF`.
+- Searches are case-sensitive unless **Case-insensitive** is ticked. It applies to every kind of search. With
+  `*` and `_INF`, all capitalizations of a phrase count as one result.
 - **Smoothing** of 1 averages each year with one year on either side. The average is cut short at the ends
   of the chosen range. Combined searches smooth each part before doing the arithmetic.
 - Click a line to focus it, and double-click to reset. Right-click a combined line to split or merge it,
@@ -31,7 +31,7 @@ The chart shows, for each year, the percentage of all n-grams of the same length
 - Phrases have one or two words. Google allows up to seven.
 - There are no part-of-speech tags, dependency (`=>`) searches or alternative corpora.
 - There is no minimum frequency. Google leaves out n-grams found in fewer than 40 books.
-- Wildcards can be case-insensitive. Google allows only one or the other.
+- Wildcards and `_INF` can be case-insensitive. Google allows only one or the other.
 - `* *` finds the most common phrases. Google allows only one `*` in a phrase.
 - Possessives and contractions are one word, so "Assassin's Creed" is a 2-gram.
 - `_INF` uses spelling rules and a list of irregular words, so it can make mistakes.

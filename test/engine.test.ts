@@ -133,6 +133,48 @@ test('merges capitalizations in case-insensitive wildcards', async () => {
   ]);
 });
 
+test('ignores case in every kind of search', async () => {
+  const { engine: mixed } = build([
+    [1, 'Goat Farm', '2020-01-02'],
+    [2, 'GOATS FARM', '2020-01-03'],
+    [3, 'goats farm goat', '2020-01-04'],
+    [4, 'Dog', '2020-01-05'],
+  ]);
+  const games = async (content: string, caseInsensitive: boolean) =>
+    (await mixed.search(content, { ...options, yearEnd: 2020, caseInsensitive })).series[0]?.games;
+  expect(await games('goat', false)).toStrictEqual([1]);
+  for (const [content, count] of [
+    ['goat', 2],
+    ['[goat]', 2],
+    ['goats farm', 2],
+    ['goat *', 1],
+    ['goat_INF', 4],
+    ['goat_INF farm', 3],
+    ['(goats + dog)', 3],
+    ['(dog - * FARM)', 4],
+    ['(DOG / goat_INF)', 5],
+    ['(goats * 2)', 2],
+  ] as const) {
+    expect(await games(content, true), content).toStrictEqual([count]);
+    expect(
+      await games(
+        content.replace(/goats?|dog|farm/gi, (word) => word.toUpperCase()),
+        true,
+      ),
+      content,
+    ).toStrictEqual([count]);
+  }
+  const inflected = await mixed.search('goat_INF', {
+    ...options,
+    yearEnd: 2020,
+    caseInsensitive: true,
+  });
+  expect(inflected.series[0]?.children.map((child) => child.texts)).toStrictEqual([
+    ['GOATS', 'goats'],
+    ['Goat', 'goat'],
+  ]);
+});
+
 test('combines n-grams', async () => {
   expect((await first('(Goat + Farm)'))?.values).toStrictEqual([1 / 4, 1 / 2, 1]);
   expect((await first('(Farm / Goat)'))?.values).toStrictEqual([0, null, 1]);

@@ -250,15 +250,22 @@ export class Engine {
       .map(({ ngram }) => ngram);
   }
 
-  private async exact(tokens: string[]): Promise<Ngram[]> {
-    return (await this.phraseChart(tokens)).exact(tokens.join(' '));
-  }
-
-  private async inflected(tokens: string[], index: number): Promise<Ngram[]> {
+  private async inflected(
+    tokens: string[],
+    index: number,
+    options: QueryOptions,
+  ): Promise<Ngram[]> {
     const forms = await inflections(tokens[index] ?? '', async (word) =>
       sum((await this.phraseChart([word])).variants(word).flatMap((ngram) => ngram.occurrences)),
     );
-    const found = await Promise.all(forms.map((form) => this.exact(tokens.with(index, form))));
+    const found = await Promise.all(
+      forms.map(async (form) => {
+        const phrase = tokens.with(index, form);
+        const table = await this.phraseChart(phrase);
+        const text = phrase.join(' ');
+        return options.caseInsensitive ? table.merged(text) : table.exact(text);
+      }),
+    );
     return found.flat().sort(byFrequency);
   }
 
@@ -283,13 +290,13 @@ export class Engine {
       return this.sumGroup('wildcard', await this.replacements(expr.tokens, options));
     }
     if (expr.inflect !== null) {
-      return this.sumGroup('inflection', await this.inflected(expr.tokens, expr.inflect));
-    }
-    if (!options.caseInsensitive) {
-      return this.sumGroup('ngram', await this.exact(expr.tokens));
+      return this.sumGroup('inflection', await this.inflected(expr.tokens, expr.inflect, options));
     }
     const text = expr.tokens.join(' ');
     const table = await this.phraseChart(expr.tokens);
+    if (!options.caseInsensitive) {
+      return this.sumGroup('ngram', table.exact(text));
+    }
     const variants = table.variants(text);
     const group = this.sumGroup(variants.length > 1 ? 'case-insensitive' : 'ngram', variants);
     return { ...group, games: table.merged(text)[0]?.games ?? group.games, gamesExact: true };
