@@ -6,7 +6,9 @@ export const START = '_START_';
 export const END = '_END_';
 
 const TRADEMARKS = /[™®©℠]/g;
-const APOSTROPHES = /[‘’ʼ`´]/g;
+/** NFKC would turn this one into a space and a combining accent, so it is replaced before. */
+const ACUTE = /´/g;
+const APOSTROPHES = /[‘’ʼ`]/g;
 
 /** A smiley standing alone, like :) or ;-P, or a <3. */
 export const SMILEY = /(?<!\S)(?:[:;=]['-]?[()DPpOo3/\\|]|<3)(?!\S)/u;
@@ -26,7 +28,11 @@ const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
 
 /** Splits text into phrases, each a list of case-preserved tokens. N-grams never cross phrases. */
 export function tokenizePhrases(text: string): string[][] {
-  const normalized = text.replace(TRADEMARKS, ' ').normalize('NFKC').replace(APOSTROPHES, "'");
+  const normalized = text
+    .replace(TRADEMARKS, ' ')
+    .replace(ACUTE, "'")
+    .normalize('NFKC')
+    .replace(APOSTROPHES, "'");
   const phrases: string[][] = [[]];
   for (const match of normalized.matchAll(LEXER)) {
     const groups = match.groups ?? {};

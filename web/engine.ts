@@ -109,8 +109,9 @@ export function smooth(values: (number | null)[], smoothing: number): (number | 
 
 /** Explains why a search found nothing. */
 function notFound(term: string, options: QueryOptions): string {
+  const words = term.replace(/_(?:START|END|INF)(?:_|\b)/g, '');
   const suffix =
-    options.caseInsensitive || term.toLowerCase() === term.toUpperCase()
+    options.caseInsensitive || words.toLowerCase() === words.toUpperCase()
       ? ''
       : ' with that capitalization';
   const expr = parseTerm(term);

@@ -114,8 +114,11 @@ async function load(): Promise<void> {
         .map((item) => item.term),
     );
     results.hidden = series.length === 0;
+    // A search of only commas has no terms, so it finds nothing to say either.
     showNotices(
-      state.content === '' ? ['Enter a word or a two-word phrase to search for.'] : found.notices,
+      series.length === 0 && found.notices.length === 0
+        ? ['Enter a word or a two-word phrase to search for.']
+        : found.notices,
     );
     render();
   } catch (error) {

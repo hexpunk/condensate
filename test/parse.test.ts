@@ -39,6 +39,10 @@ test('guesses when symbols are text', () => {
 test('explains what it cannot search', () => {
   expect(() => parseTerm('one two three')).toThrow(/one or two words/);
   expect(() => parseTerm('* run_INF')).toThrow(/cannot be combined/);
+  for (const wordless of ['_INF Craft', '_START_ _INF The']) {
+    expect(() => parseTerm(wordless), wordless).toThrow(/right after a word/);
+  }
+  expect(parseTerm('Craft _INF')).toMatchObject({ tokens: ['Craft'], inflect: 0 });
   expect(() => parseTerm('run_VERB')).toThrow(/part-of-speech/);
   expect(() => parseTerm('(a + b')).toThrow(/not closed/);
   expect(() => parseTerm('a +')).toThrow(/no word/);
@@ -57,6 +61,11 @@ test('reads the start and end of a name', () => {
   expect(parseTerm('_START_ Craft_INF')).toMatchObject({ inflect: 1 });
   expect(parseTerm('Escape Room _END_')).toStrictEqual(word('Escape', 'Room', '_END_'));
   expect(parseTerm('_START_ * *')).toMatchObject({ tokens: ['_START_', null, null] });
+  expect(parseTerm('_START_ * 2')).toMatchObject({ tokens: ['_START_', null, '2'] });
+  expect(parseTerm('(_START_ Goat * 2)')).toMatchObject({ type: 'scale', factor: 2 });
+  for (const glued of ['_START_The', 'The_END_']) {
+    expect(() => parseTerm(glued), glued).toThrow(/need a space/);
+  }
   for (const misplaced of ['The _START_', '_END_ The', 'A _START_ B']) {
     expect(() => parseTerm(misplaced), misplaced).toThrow(/goes before/);
   }
@@ -85,4 +94,7 @@ test('inflects in the case of the word given', async () => {
   expect(await inflections('HOPPING', frequency)).toContain('HOPPED');
   expect(await inflections('wolf', frequency)).toContain('wolves');
   expect((await inflections('King', frequency))[0]).toBe('King');
+  expect((await inflections('NieR', frequency)).slice(0, 2)).toStrictEqual(['NieR', 'NieRs']);
+  expect(await inflections('iPhone', frequency)).toContain('iPhones');
+  expect(await inflections('Went', frequency)).toContain('Going');
 });

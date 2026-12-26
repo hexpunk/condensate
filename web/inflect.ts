@@ -133,6 +133,14 @@ export async function inflections(
     if (word.length > 1 && word === word.toUpperCase()) {
       return form.toUpperCase();
     }
-    return form.charAt(0).toUpperCase() + form.slice(1);
+    // Keep the capitals of the part they share, as in NieR and iPhones.
+    let shared = 0;
+    while (shared < form.length && form[shared] === lower[shared]) {
+      shared++;
+    }
+    if (shared > 0) {
+      return word.slice(0, shared) + form.slice(shared);
+    }
+    return word.charAt(0) === lower.charAt(0) ? form : form.charAt(0).toUpperCase() + form.slice(1);
   });
 }

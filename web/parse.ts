@@ -147,6 +147,9 @@ class Parser {
         tokens.push(lexeme.value);
       } else if (lexeme?.kind === 'text') {
         let { value } = lexeme;
+        if (value.includes(START) || value.includes(END)) {
+          throw new QueryError('_START_ and _END_ need a space between them and the words');
+        }
         if (POS_TAG.test(value)) {
           throw new QueryError('part-of-speech tags are not supported');
         }
@@ -159,13 +162,16 @@ class Parser {
           if (inflect !== null) {
             throw new QueryError('only one _INF is allowed per phrase');
           }
+          if (tokens.every(isEdge)) {
+            throw new QueryError('_INF goes right after a word');
+          }
           inflect = tokens.length - 1;
         }
       } else if (
         this.op() === '*' &&
-        !(tokens.length > 0 && this.numberAt(this.position + 1) !== null)
+        !(tokens.some((token) => !isEdge(token)) && this.numberAt(this.position + 1) !== null)
       ) {
-        // After a word, "* 1000" is multiplication. Any other * is a wildcard.
+        // After a word or wildcard, "* 1000" is multiplication. Any other * is a wildcard.
         tokens.push(null);
       } else {
         break;

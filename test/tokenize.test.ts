@@ -7,6 +7,7 @@ const cases: [string, string[][]][] = [
   ['S.T.A.L.K.E.R.: Shadow of Chernobyl', [['S.T.A.L.K.E.R', 'Shadow', 'of', 'Chernobyl']]],
   ['E.T. vs E.T', [['E.T', 'vs', 'E.T']]],
   ['Assassin’s Creed™', [["Assassin's", 'Creed']]],
+  ['Don´t Spill', [["Don't", 'Spill']]],
   ['NieR:Automata™', [['NieR', 'Automata']]],
   ['Civilization IV®: Warlords', [['Civilization', 'IV', 'Warlords']]],
   ['Tokyo Re:Connect Prologue', [['Tokyo', 'Re:Connect', 'Prologue']]],
