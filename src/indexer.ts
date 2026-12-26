@@ -18,6 +18,7 @@ import {
   TOP_REPLACEMENTS,
   topPath,
   totalOf,
+  yearOf,
 } from '../web/index-format.ts';
 import type {
   ChartShard,
@@ -107,13 +108,14 @@ function releasedGames(source: SteamGame[], now: number): Omit<Game, 'year'>[] {
 /** Turns the games Steam lists into the files the page loads, keyed by path. */
 export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, IndexFile> {
   const released = releasedGames(source, crawledAt);
-  const yearIn = (date: string | undefined): number => Number(date?.slice(0, 4));
-  const firstYear = yearIn(released[0]?.date);
-  const years = yearIn(released.at(-1)?.date) - firstYear + 1;
-  if (Number.isNaN(years)) {
+  const first = released[0];
+  const last = released.at(-1);
+  if (!first || !last) {
     throw new Error('None of the games in the raw data are released.');
   }
-  const games: Game[] = released.map((game) => ({ ...game, year: yearIn(game.date) - firstYear }));
+  const firstYear = yearOf(first.date);
+  const years = yearOf(last.date) - firstYear + 1;
+  const games: Game[] = released.map((game) => ({ ...game, year: yearOf(game.date) - firstYear }));
   const noCounts = (): number[] => new Array<number>(years).fill(0);
   const add = (counts: number[], year: number, amount: number): void => {
     counts[year] = (counts[year] ?? 0) + amount;

@@ -100,6 +100,26 @@ it('right-clicking a combined line merges it, and right-clicking it again splits
   expect((await s.terms()).toSorted()).toStrictEqual(split.toSorted());
 });
 
+it('after eight colours, lines and their keys are dashed', async () => {
+  const s = site();
+  await s.load('?content=* Simulator,Zombie');
+  const dashes = await s.page.evaluate(() => ({
+    lines: [...document.querySelectorAll('#chart path.series-line')].map((line) =>
+      line.classList.contains('dashed'),
+    ),
+    keys: [...document.querySelectorAll('#chart line.key')].map((key) =>
+      key.classList.contains('dashed'),
+    ),
+    swatches: [...document.querySelectorAll('#terms .swatch line')].map((key) =>
+      key.classList.contains('dashed'),
+    ),
+  }));
+  expect(dashes.lines).toStrictEqual([...Array<boolean>(8).fill(false), true]);
+  // The labels are in order from the top, so only count them.
+  expect(dashes.keys.toSorted()).toStrictEqual(dashes.lines.toSorted());
+  expect(dashes.swatches).toStrictEqual(dashes.lines);
+});
+
 it('the Split and Merge buttons do the same as right-clicking', async () => {
   const s = site();
   // Every case of a word starts merged, and a sum can't be split.

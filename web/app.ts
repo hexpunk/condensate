@@ -3,6 +3,7 @@ import { sum } from './counts.ts';
 import { make } from './dom.ts';
 import { Engine, MAX_SMOOTHING } from './engine.ts';
 import type { Game, QueryOptions, Series } from './engine.ts';
+import { yearOf } from './index-format.ts';
 import type { Manifest } from './index-format.ts';
 
 type State = QueryOptions & { content: string };
@@ -327,7 +328,7 @@ function openGames(
         finished = next.done === true || (exact && shown + page.length >= count);
       }
       for (const game of page) {
-        const year = Number(game.releaseDate.slice(0, 4));
+        const year = yearOf(game.releaseDate);
         if (current?.year !== year) {
           finishYear();
           const heading = make('li', 'year', String(year));

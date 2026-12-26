@@ -126,6 +126,11 @@ export function unpackYears(pairs: YearCounts, years: number): number[] {
   return counts;
 }
 
+/** The year of a YYYY-MM-DD date. */
+export function yearOf(date: string): number {
+  return Number(date.slice(0, 4));
+}
+
 /**
  * Compares two games in release order, the order of every list of games: by YYYY-MM-DD date, then
  * by app. The page merges lists in this order, so it must be the one the indexer wrote them in.

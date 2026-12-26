@@ -11,6 +11,7 @@ import {
   totalOf,
   unpackDates,
   unpackYears,
+  yearOf,
 } from './index-format.ts';
 import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './index-format.ts';
 import { inflections } from './inflect.ts';
@@ -594,7 +595,7 @@ export class Engine {
     }
     for (const path of files) {
       for (const { phrases, ...game } of await this.namedGames(path)) {
-        if (!years.has(Number(game.releaseDate.slice(0, 4)))) {
+        if (!years.has(yearOf(game.releaseDate))) {
           continue;
         }
         const words = phrases ?? tokenizePhrases(game.name);

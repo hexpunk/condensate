@@ -28,17 +28,22 @@ function isDashed(slot: number) {
   return Math.floor(slot / COLORS) % 2 === 1;
 }
 
-export function swatch(slot: number) {
-  const svg = makeSvg('svg', { class: 'swatch', viewBox: '0 0 18 4', 'aria-hidden': 'true' });
+/** A short line in a series' colour, dashed if the series is, as a key to it. */
+function keyLine(slot: number, x1: number, x2: number, y: number) {
   const line = makeSvg('line', {
-    x1: 0,
-    x2: 18,
-    y1: 2,
-    y2: 2,
+    x1,
+    x2,
+    y1: y,
+    y2: y,
     class: isDashed(slot) ? 'key dashed' : 'key',
   });
   line.style.stroke = seriesColor(slot);
-  svg.append(line);
+  return line;
+}
+
+export function swatch(slot: number) {
+  const svg = makeSvg('svg', { class: 'swatch', viewBox: '0 0 18 4', 'aria-hidden': 'true' });
+  svg.append(keyLine(slot, 0, 18, 2));
   return svg;
 }
 
@@ -221,14 +226,7 @@ export class Chart {
     spread(labels, plot.top, plot.bottom);
     for (const { line, y: labelY } of labels) {
       const group = makeSvg('g', {});
-      const key = makeSvg('line', {
-        class: 'key',
-        x1: plot.right + 6,
-        x2: plot.right + 16,
-        y1: labelY,
-        y2: labelY,
-      });
-      key.style.stroke = seriesColor(line.slot);
+      const key = keyLine(line.slot, plot.right + 6, plot.right + 16, labelY);
       const text = makeSvg('text', { class: 'end-label', x: plot.right + 21, y: labelY + 4 });
       const room = Math.floor((right - 24) / 7.2);
       text.textContent =
