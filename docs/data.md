@@ -47,7 +47,8 @@ date, it had passed when the latest crawl started, and the game isn't marked as 
   late, it is the date it arrived on Steam. The raw data also keeps `original_release_date` and
   `original_steam_release_date`, should we want to use them.
 - **Tokens** keep their capitalization. Trademark signs are dropped. Contractions, possessives,
-  numbers, times and acronyms stay whole (`Assassin's`, `40,000`, `3:33`, `S.T.A.L.K.E.R`). Smileys
+  numbers, times and acronyms stay whole (`Assassin's`, `40,000`, `3:33`, `S.T.A.L.K.E.R`). So
+  do words starting with "Re:" or "Re;" and no space (`Re:Legend`). Smileys
   standing alone are words (`:)`, `<3`). Hyphenated words are split. `&` is a
   word, and other punctuation is ignored. Chinese, Japanese and Thai text is split into words with
   `Intl.Segmenter`. The rules are in `web/tokenize.ts`.
