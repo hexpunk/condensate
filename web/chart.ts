@@ -1,4 +1,5 @@
 import { make, makeSvg } from './dom.ts';
+import { formatGames, formatShare } from './format.ts';
 
 interface Line {
   /** Tells the lines of one chart apart. */
@@ -45,23 +46,6 @@ export function swatch(slot: number) {
   const svg = makeSvg('svg', { class: 'swatch', viewBox: '0 0 18 4', 'aria-hidden': 'true' });
   svg.append(keyLine(slot, 0, 18, 2));
   return svg;
-}
-
-export function formatGames(count: number, exact: boolean) {
-  // At most one game can't be counted twice.
-  const prefix = exact || count <= 1 ? '' : 'up to ';
-  return `${prefix}${count.toLocaleString()} ${count === 1 ? 'game' : 'games'}`;
-}
-
-export function formatShare(value: number | null) {
-  if (value === null) {
-    return 'no data';
-  }
-  const percent = value * 100;
-  const size = Math.abs(percent);
-  const digits =
-    size === 0 || size >= 100 ? 0 : Math.min(6, Math.max(1, 2 - Math.floor(Math.log10(size))));
-  return `${percent.toFixed(digits)}%`;
 }
 
 function ticks(min: number, max: number) {

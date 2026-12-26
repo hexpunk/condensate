@@ -7,7 +7,8 @@ const word = (...tokens: string[]): Expr => ({ type: 'ngram', tokens, inflect: n
 const wildcard = (...tokens: (string | null)[]): Expr => ({ type: 'wildcard', tokens });
 
 test.each([
-  [' a , [40,000],b  c,,a', ['a', '[40,000]', 'b c']],
+  // The engine drops repeats.
+  [' a , [40,000],b  c,,a', ['a', '[40,000]', 'b c', 'a']],
   ['Warhammer 40,000, Goat', ['Warhammer 40,000', 'Goat']],
   ['1,000,000 Zombies,2, 3', ['1,000,000 Zombies', '2', '3']],
   ['[Cat, Dog', ['[Cat', 'Dog']],

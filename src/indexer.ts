@@ -53,6 +53,8 @@ interface Game {
 
 interface Ngram {
   text: string;
+  /** The text with capitalization ignored, worked out once since grouping needs it often. */
+  folded: string;
   tokens: string[];
   /** Per year. */
   occurrences: number[];
@@ -129,7 +131,7 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
       const text = tokens.join(' ');
       let ngram = ngrams.get(text);
       if (!ngram) {
-        ngram = { text, tokens, occurrences: noCounts(), games: [] };
+        ngram = { text, folded: fold(text), tokens, occurrences: noCounts(), games: [] };
         ngrams.set(text, ngram);
       }
       if (ngram.games.at(-1) !== position) {
@@ -146,7 +148,10 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   }
   const sorted = [...ngrams.values()].sort((a, b) => (a.text < b.text ? -1 : 1));
 
-  const byFolded = Map.groupBy(sorted, (ngram) => fold(ngram.text));
+  const byFolded = Map.groupBy(sorted, (ngram) => ngram.folded);
+  /** A list's n-grams grouped by capitalization, as byFolded groups them. */
+  const byCase = (list: Ngram[]): Ngram[][] =>
+    [...new Set(list.map((ngram) => ngram.folded))].map((folded) => byFolded.get(folded) ?? []);
   const allGames = (group: Ngram[]): number[] =>
     group.length === 1
       ? (group[0]?.games ?? [])
@@ -172,10 +177,10 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
         repeats.length > 0 ? [ngram.text, occurrences, repeats] : [ngram.text, occurrences],
       );
     }
-    for (const folded of new Set(list.map((ngram) => fold(ngram.text)))) {
-      const repeats = repeatsOf(byFolded.get(folded) ?? []);
-      if (repeats.length > 0) {
-        shard.foldedRepeats.push([folded, repeats]);
+    for (const group of byCase(list)) {
+      const repeats = repeatsOf(group);
+      if (repeats.length > 0 && group[0]) {
+        shard.foldedRepeats.push([group[0].folded, repeats]);
       }
     }
     return shard;
@@ -198,9 +203,6 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   };
 
   const files = new Map<string, IndexFile>();
-  const byCase = (list: Ngram[]): Ngram[][] => [
-    ...Map.groupBy(list, (ngram) => fold(ngram.text)).values(),
-  ];
 
   // Every file a search can ask for is written, even an empty one, so that no search fails to load
   // one, as for an unknown word or for "* *" when no name has two words.

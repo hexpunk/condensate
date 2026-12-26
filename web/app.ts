@@ -1,6 +1,7 @@
-import { Chart, formatGames, formatShare, swatch } from './chart.ts';
+import { Chart, swatch } from './chart.ts';
 import { sum } from './counts.ts';
 import { make } from './dom.ts';
+import { formatGames, formatShare, formatYears, isExact } from './format.ts';
 import { Engine, MAX_SMOOTHING } from './engine.ts';
 import type { Game, QueryOptions, Series } from './engine.ts';
 import { yearOf } from './index-format.ts';
@@ -259,7 +260,7 @@ function termRow(item: Series, slot: number | null, toggleLabel: string | null) 
   } else {
     addChip(
       (count, exact) =>
-        exact || count === 1
+        isExact(count, exact)
           ? `All ${count.toLocaleString()}`
           : `All (up to ${count.toLocaleString()})`,
       shownYears.start,
@@ -268,7 +269,7 @@ function termRow(item: Series, slot: number | null, toggleLabel: string | null) 
     );
     if (ranges.length > 1) {
       for (const { from, to, count } of ranges) {
-        addChip(() => (from === to ? String(from) : `${from}–${to}`), from, to, count);
+        addChip(() => formatYears(from, to), from, to, count);
       }
     }
   }

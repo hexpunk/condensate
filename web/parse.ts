@@ -99,9 +99,7 @@ export function splitQuery(content: string): string[] {
   const bracketed = splitOnCommas(chars, true);
   // An unclosed [ doesn't swallow the commas after it. Its own term reports it instead.
   const { terms } = bracketed.open ? splitOnCommas(chars, false) : bracketed;
-  return [
-    ...new Set(terms.map((term) => term.trim().replace(/\s+/g, ' ')).filter((term) => term !== '')),
-  ];
+  return terms.map((term) => term.trim().replace(/\s+/g, ' ')).filter((term) => term !== '');
 }
 
 /** Explains a word that looks like a marker but isn't one, or returns null. */

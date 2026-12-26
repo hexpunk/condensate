@@ -1,4 +1,5 @@
 import { addYears, byFrequency, mergeCase, sum } from './counts.ts';
+import { formatYears } from './format.ts';
 import {
   chartPath,
   COMMON_PATH,
@@ -144,13 +145,12 @@ function notFound(term: string, expr: Leaf, options: QueryOptions): string {
   }
   // Unlike other searches, wildcards only look at the chosen years.
   const { yearStart, yearEnd } = options;
-  const years = yearStart === yearEnd ? String(yearStart) : `${yearStart}–${yearEnd}`;
   const word = expr.tokens.find((token) => token !== null && !isEdge(token));
   const problem =
     word && expr.tokens.length === 2
       ? `has a word right ${word === expr.tokens[0] ? 'after' : 'before'} “${word}”`
       : `matches “${term}”`;
-  return `No game name from ${years} ${problem}${suffix}.`;
+  return `No game name from ${formatYears(yearStart, yearEnd)} ${problem}${suffix}.`;
 }
 
 /** Unpacks chart data as it is looked up. */
@@ -527,11 +527,10 @@ export class Engine {
     content: string,
     options: QueryOptions,
   ): Promise<{ series: Series[]; notices: string[] }> {
-    const split = splitQuery(content);
-    // Terms that differ only in capitalization would draw the same line twice.
-    const terms = options.caseInsensitive
-      ? split.filter((term, i) => split.findIndex((other) => fold(other) === fold(term)) === i)
-      : split;
+    // A term typed twice would draw the same line twice, and so would terms that differ only in
+    // capitalization when that's ignored.
+    const key = (term: string): string => (options.caseInsensitive ? fold(term) : term);
+    const terms = [...Map.groupBy(splitQuery(content), key).values()].map(([term]) => term!);
     const results = (
       await Promise.all(
         terms.slice(0, MAX_TERMS).map(async (term) => {

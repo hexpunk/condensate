@@ -422,10 +422,22 @@ test.each([
   expect((await find(content)).notices).toStrictEqual(messages);
 });
 
+test('draws a term typed twice once', async () => {
+  const { series } = await find('Goat, Farm,  Goat ,Goat');
+  expect(series.map((item) => item.label)).toStrictEqual(['Goat', 'Farm']);
+});
+
 test('draws terms that differ only in capitalization once when case-insensitive', async () => {
   const { series } = await find('Goat, goat, GOAT', { caseInsensitive: true });
   expect(series).toHaveLength(1);
   expect((await find('Goat, GOAT')).series).toHaveLength(2);
+});
+
+test('counts repeats once toward the twelve terms', async () => {
+  const terms = Array.from({ length: 12 }, (_, i) => `(Goat * ${i + 1})`);
+  const { series, notices } = await find([...terms, ...terms].join());
+  expect(series).toHaveLength(12);
+  expect(notices).toStrictEqual([]);
 });
 
 test('reports missing and invalid terms without losing the rest', async () => {

@@ -60,6 +60,10 @@ export function hasLetters(text: string): boolean {
  * typed as spaces separate a search's operators. Tokenizing the words still turns them into spaces.
  */
 export function normalizeQuery(text: string): string {
+  // No ASCII character becomes a space, and most searches are only ASCII.
+  if (/^[\0-\x7f]*$/.test(text)) {
+    return normalize(text);
+  }
   const parts: string[] = [];
   let current = '';
   for (const char of text) {

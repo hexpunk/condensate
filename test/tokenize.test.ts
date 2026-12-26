@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fold, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
+import { fold, ngramsOf, normalizeQuery, tokenizePhrases } from '../web/tokenize.ts';
 
 const cases: [string, string[][]][] = [
   ["Tom Clancy's Rainbow Six® Siege X", [['Tom', "Clancy's", 'Rainbow', 'Six', 'Siege', 'X']]],
@@ -70,3 +70,13 @@ test.each([
 ])('folds %s to %s', (word, folded) => {
   expect(fold(word)).toBe(folded);
 });
+
+// Text with a ™ in it takes the slow path, which looks at each character, and ASCII text alone takes
+// the fast one, so they should agree on every ASCII character.
+test.each(Array.from({ length: 128 }, (_, code) => [code]))(
+  'normalizeQuery treats character %i the same in ASCII text and in other text',
+  (code) => {
+    const text = `a${String.fromCharCode(code)}b`;
+    expect(normalizeQuery(`™${text}`)).toBe(`™${normalizeQuery(text)}`);
+  },
+);
