@@ -42,6 +42,10 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
 - `npm run dev` serves the page at http://localhost:8080 and reloads it as you edit. It needs a search index, so run
   `npm run data` first.
 - `npm test` runs the tests with Vitest.
+- `npm run test:browser` runs the site in headless Firefox and tests what's on the page, in about 10 seconds.
+  It searches a small set of made-up games in `browser/fixture.ts`, so it doesn't need a crawl. It uses the Firefox
+  at `/usr/bin/firefox`, or the one in the `FIREFOX` environment variable. Screenshots of failed tests go in
+  `browser/failures/`. To run fewer, add a file name or `-t "part of a test's name"` after `--`.
 - `npm run typecheck` checks the types.
 - `npm run format` formats the code with Prettier, and `npm run format:check` only checks it.
 - `src/` holds the data pipeline and `web/` holds everything that runs in the browser. The pipeline

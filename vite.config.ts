@@ -28,30 +28,30 @@ function hashFolder(folder: string): string {
 }
 
 /**
- * Gives the page the manifest and the address of the rest of the search index, and copies the index
- * into the finished site.
+ * Gives the page the manifest and the address of the rest of the search index in a folder, and
+ * copies the index into the finished site.
  */
-function searchIndex(): Plugin {
+export function searchIndex(folder = INDEX_DIR): Plugin {
   let address = '';
   return {
     name: 'search-index',
     // Previewing only serves what is already built.
     apply: (_config, { isPreview }) => !isPreview,
     config(_config, { command }) {
-      if (!existsSync(join(INDEX_DIR, MANIFEST_PATH))) {
+      if (!existsSync(join(folder, MANIFEST_PATH))) {
         throw new Error('There is no search index yet. Run `npm run data` first.');
       }
       // The development server can read the files where they are.
-      address = command === 'serve' ? `/@fs${INDEX_DIR}` : `data/${hashFolder(INDEX_DIR)}`;
+      address = command === 'serve' ? `/@fs${folder}` : `data/${hashFolder(folder)}`;
     },
     transformIndexHtml: (html) =>
       html
         .replace('%DATA%', address)
-        .replace('%MANIFEST%', readFileSync(join(INDEX_DIR, MANIFEST_PATH), 'utf8')),
+        .replace('%MANIFEST%', readFileSync(join(folder, MANIFEST_PATH), 'utf8')),
     writeBundle() {
       // The manifest is already in the page.
-      const manifest = join(INDEX_DIR, MANIFEST_PATH);
-      cpSync(INDEX_DIR, join(DIST_DIR, address), {
+      const manifest = join(folder, MANIFEST_PATH);
+      cpSync(folder, join(DIST_DIR, address), {
         recursive: true,
         filter: (source) => source !== manifest,
       });

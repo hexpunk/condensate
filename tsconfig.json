@@ -12,5 +12,5 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "web", "*.config.ts"]
+  "include": ["src", "test", "web", "browser", "*.config.ts"]
 }

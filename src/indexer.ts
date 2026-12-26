@@ -278,18 +278,24 @@ function main(): void {
     })),
     crawl.at,
   );
-  rmSync(INDEX_DIR, { recursive: true, force: true });
+  const bytes = writeIndex(files, INDEX_DIR);
+  console.log(
+    `Wrote ${files.size} files to ${INDEX_DIR}: ${(bytes / 1e6).toFixed(1)} MB before compression`,
+  );
+}
+
+/** Replaces what is in a folder with the files of an index. Returns how many bytes they are. */
+export function writeIndex(files: Map<string, IndexFile>, folder: string): number {
+  rmSync(folder, { recursive: true, force: true });
   let bytes = 0;
   for (const [name, value] of files) {
-    const path = join(INDEX_DIR, name);
+    const path = join(folder, name);
     const json = JSON.stringify(value);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, json);
     bytes += Buffer.byteLength(json);
   }
-  console.log(
-    `Wrote ${files.size} files to ${INDEX_DIR}: ${(bytes / 1e6).toFixed(1)} MB before compression`,
-  );
+  return bytes;
 }
 
 if (import.meta.main) {
