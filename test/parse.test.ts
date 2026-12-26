@@ -44,6 +44,13 @@ test('explains what it cannot search', () => {
   expect(() => parseTerm('a +')).toThrow(/no word/);
 });
 
+test('reads smileys as words', () => {
+  expect(parseTerm('10mg :)')).toMatchObject({ type: 'ngram', tokens: ['10mg', ':)'] });
+  expect(parseTerm('[:)]')).toMatchObject({ type: 'ngram', tokens: [':)'] });
+  expect(parseTerm('* :D')).toMatchObject({ type: 'wildcard', tokens: [null, ':D'] });
+  expect(parseTerm('([:)] + [:D])')).toMatchObject({ type: 'binary', op: '+' });
+});
+
 test('reads the start and end of a name', () => {
   expect(parseTerm('_START_ The')).toStrictEqual({
     type: 'ngram',

@@ -14,7 +14,7 @@ measured against the number of names instead, so `_START_ The` is the percentage
 | `(Cat + Cats)`, `(War - World War)` | Add or subtract |
 | `(Dungeon / Dungeons)` | Divide |
 | `(Goat * 10)` | Multiply by a number |
-| `[and/or]` | Treat symbols as text. This also protects commas, as in `_START_ [40,000]` |
+| `[and/or]` | Treat symbols as text. This also protects commas, as in `_START_ [40,000]`, and smileys inside parentheses, as in `([:)] + [:D])` |
 
 - Searches are case-sensitive unless **Case-insensitive** is ticked. It applies to every kind of search. With
   `*` and `_INF`, all capitalizations of a phrase count as one result.

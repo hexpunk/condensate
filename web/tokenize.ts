@@ -8,13 +8,17 @@ export const END = '_END_';
 const TRADEMARKS = /[™®©℠]/g;
 const APOSTROPHES = /[‘’ʼ`´]/g;
 
+/** A smiley standing alone, like :) or ;-P, or a <3. */
+export const SMILEY = /(?<!\S)(?:[:;=]['-]?[()DPpOo3/\\|]|<3)(?!\S)/u;
+
 /**
  * In order: an acronym (S.T.A.L.K.E.R), a word with inner apostrophes or number punctuation
  * (Don't, 40,000, v2.0, 3:33), an ampersand, or a separator that ends a phrase.
  * Hyphens only end a phrase when they touch a space: "Half-Life" is one phrase, "Ys -Origin-" is two.
  */
-const LEXER =
-  /(?<acronym>(?:\p{L}\.)+\p{L}(?![\p{L}\p{M}\p{N}]))|(?<word>[\p{L}\p{M}\p{N}]+(?:(?:'|(?<=\p{N})[.,:](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(?<and>&)|(?<separator>[;|/\\()[\]{}<>~•·・–—―「」『』【】]|(?<=\s)-|-(?=\s))/gu;
+const WORD_OR_SEPARATOR =
+  /(?<acronym>(?:\p{L}\.)+\p{L}(?![\p{L}\p{M}\p{N}]))|(?<word>[\p{L}\p{M}\p{N}]+(?:(?:'|(?<=\p{N})[.,:](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(?<and>&)|(?<separator>[;|/\\()[\]{}<>~•·・–—―「」『』【】]|(?<=\s)-|-(?=\s))/u;
+const LEXER = new RegExp(`${SMILEY.source}|${WORD_OR_SEPARATOR.source}`, 'gu');
 
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });

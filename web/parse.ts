@@ -1,4 +1,4 @@
-import { END, isEdge, MAX_N, START, tokenize } from './tokenize.ts';
+import { END, isEdge, MAX_N, SMILEY, START, tokenize } from './tokenize.ts';
 
 export type Expr =
   | { type: 'ngram'; tokens: string[]; inflect: number | null }
@@ -42,14 +42,17 @@ export function splitQuery(content: string): string[] {
 function lex(term: string): Lexeme[] {
   const lexemes: Lexeme[] = [];
   // A hyphen is only an operator when it stands alone, so "Half-Life" stays a phrase.
-  const pattern = /\[([^\]]*)\]|([()+/*]|(?<=^|[\s)\]])-(?=$|[\s([]))|([^\s()+/*[\]]+)/g;
+  const syntax = /\[([^\]]*)\]|([()+/*]|(?<=^|[\s)\]])-(?=$|[\s([]))|([^\s()+/*[\]]+)/;
+  // Smileys come first, because some contain operators.
+  const pattern = new RegExp(`(${SMILEY.source})|${syntax.source}`, 'gu');
   for (const match of term.matchAll(pattern)) {
-    if (match[1] !== undefined) {
-      lexemes.push({ kind: 'literal', value: match[1] });
-    } else if (match[2] !== undefined) {
-      lexemes.push({ kind: 'op', value: match[2] });
-    } else if (match[3] !== undefined) {
-      lexemes.push({ kind: 'text', value: match[3] });
+    const [, smiley, literal = smiley, op, text] = match;
+    if (literal !== undefined) {
+      lexemes.push({ kind: 'literal', value: literal });
+    } else if (op !== undefined) {
+      lexemes.push({ kind: 'op', value: op });
+    } else if (text !== undefined) {
+      lexemes.push({ kind: 'text', value: text });
     }
   }
   return lexemes;
