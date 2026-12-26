@@ -1,46 +1,37 @@
+/* The olive green Steam client of 2003: beveled panels, sunken wells and mustard highlights. */
 :root {
-  color-scheme: light;
-  --surface: #ffffff;
-  --raised: #f4f5f6;
-  --text: #191919;
-  --muted: #5f6368;
-  --line: #dcdfe2;
-  --accent: #1b64be;
-  --on-accent: #ffffff;
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
-  --series-6: #008a17;
-  --series-7: #6a4ce2;
-  --series-8: #ec4647;
+  color-scheme: dark;
+  --desktop: #282e22;
+  --surface: #4c5844;
+  --raised: #5a6a50;
+  --well: #3e4637;
+  --plot: #282e22;
+  --text: #eff6ee;
+  --muted: #c8d0c0;
+  --line: #5f6d55;
+  --light: #889180;
+  --dark: #282e22;
+  --accent: #e3d67c;
+  --mustard: #c4b550;
+  --series-1: #ad9a2f;
+  --series-2: #d9709f;
+  --series-3: #6fa82f;
+  --series-4: #4f94d4;
+  --series-5: #d95757;
+  --series-6: #9583e0;
+  --series-7: #1fa583;
+  --series-8: #db6c35;
+  /* Light from the top left. Swapped, it looks pressed in. */
+  --bevel-out: var(--light) var(--dark) var(--dark) var(--light);
+  --bevel-in: var(--dark) var(--light) var(--light) var(--dark);
   font:
-    15px/1.5 system-ui,
+    13px/1.5 Tahoma,
+    Verdana,
+    'DejaVu Sans',
     sans-serif;
   color: var(--text);
-  background: var(--surface);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --surface: #191919;
-    --raised: #262626;
-    --text: #efefef;
-    --muted: #a6a6a6;
-    --line: #3a3a3a;
-    --accent: #84b9f3;
-    --on-accent: #10243c;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #d28e05;
-    --series-5: #e24d8b;
-    --series-6: #0aac23;
-    --series-7: #9887ef;
-    --series-8: #eb6263;
-  }
+  background: var(--desktop);
+  scrollbar-color: var(--light) var(--well);
 }
 
 * {
@@ -52,9 +43,12 @@
 }
 
 body {
-  margin: 0 auto;
+  margin: 24px auto;
   max-width: 1200px;
-  padding: 20px 24px 40px;
+  padding: 0 16px 16px;
+  border: 1px solid;
+  border-color: var(--bevel-out);
+  background: var(--surface);
 }
 
 header {
@@ -62,14 +56,16 @@ header {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 14px;
-  margin-bottom: 14px;
+  margin: 0 -16px 14px;
+  padding: 7px 16px 8px;
+  border-bottom: 1px solid var(--dark);
+  box-shadow: 0 1px var(--light);
 }
 
 h1 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 header p,
@@ -80,12 +76,19 @@ footer,
 }
 
 h2 {
-  margin: 28px 0 4px;
-  font-size: 17px;
-  font-weight: 600;
+  margin: 24px 0 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--light);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 a {
+  color: var(--text);
+}
+
+a:hover {
   color: var(--accent);
 }
 
@@ -97,8 +100,8 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .search {
@@ -109,21 +112,66 @@ select {
 .search input {
   flex: 1;
   min-width: 0;
-  padding: 10px 14px;
-  font-size: 17px;
-  border: 1px solid var(--muted);
-  border-radius: 6px;
+  padding: 6px 9px;
+  /* Any smaller and iPhones zoom in when it is tapped. */
+  font-size: 16px;
+}
+
+input,
+select {
+  border: 1px solid;
+  border-color: var(--bevel-in);
+  border-radius: 0;
+  background: var(--well);
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+input[type='checkbox'] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 15px;
+  height: 15px;
+  margin: -2px 3px 0 0;
+  vertical-align: middle;
+}
+
+input[type='checkbox']:checked::before {
+  content: '';
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid var(--mustard);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+button {
+  padding: 3px 10px;
+  border: 1px solid;
+  border-color: var(--bevel-out);
+  border-radius: 0;
   background: var(--surface);
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--raised);
+}
+
+button:active,
+button[aria-expanded='true'] {
+  border-color: var(--bevel-in);
+  color: var(--accent);
+  background: var(--well);
 }
 
 .search button {
-  padding: 0 20px;
-  border: 0;
-  border-radius: 6px;
-  font-weight: 600;
-  color: var(--on-accent);
-  background: var(--accent);
-  cursor: pointer;
+  padding: 0 24px;
 }
 
 .controls {
@@ -142,14 +190,13 @@ select {
 
 .controls input[type='number'],
 .controls select {
-  padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
+  padding: 3px 5px;
 }
 
 .controls input[type='number'] {
-  width: 5.2em;
+  /* Browsers draw the arrows in their own colors. */
+  appearance: textfield;
+  width: 4em;
 }
 
 summary {
@@ -168,15 +215,15 @@ summary {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 6px 18px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid;
+  border-color: var(--bevel-out);
   background: var(--surface);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.16);
+  box-shadow: 2px 2px 6px rgb(0 0 0 / 0.5);
 }
 
 .help dt {
   font-family: ui-monospace, monospace;
-  font-size: 14px;
+  color: var(--accent);
 }
 
 .help dd {
@@ -186,9 +233,10 @@ summary {
 
 #notices p {
   margin: 0 0 8px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--raised);
+  padding: 7px 10px;
+  border: 1px solid;
+  border-color: var(--bevel-in);
+  background: var(--well);
 }
 
 #results.loading {
@@ -197,6 +245,9 @@ summary {
 
 #chart {
   position: relative;
+  border: 1px solid;
+  border-color: var(--bevel-in);
+  background: var(--plot);
 }
 
 #chart svg {
@@ -207,22 +258,22 @@ summary {
 }
 
 #chart text {
-  font-size: 12px;
+  font-size: 11px;
   fill: var(--muted);
 }
 
 #chart .end-label {
-  font-size: 13px;
+  font-size: 12px;
   fill: var(--text);
   cursor: pointer;
 }
 
 .gridline {
-  stroke: var(--line);
+  stroke: var(--well);
 }
 
 .crosshair {
-  stroke: var(--muted);
+  stroke: var(--light);
 }
 
 .series-line {
@@ -245,7 +296,7 @@ summary {
 }
 
 .dimmed {
-  opacity: 0.16;
+  opacity: 0.2;
 }
 
 .tooltip {
@@ -255,11 +306,11 @@ summary {
   min-width: 150px;
   max-width: 330px;
   padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid;
+  border-color: var(--bevel-out);
   background: var(--surface);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
-  font-size: 13px;
+  box-shadow: 2px 2px 6px rgb(0 0 0 / 0.5);
+  font-size: 12px;
   pointer-events: none;
 }
 
@@ -282,8 +333,8 @@ summary {
 }
 
 .tooltip .row.active span {
-  color: var(--text);
-  font-weight: 600;
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .swatch {
@@ -293,7 +344,8 @@ summary {
 }
 
 .hint {
-  font-size: 13px;
+  margin-top: 8px;
+  font-size: 12px;
 }
 
 #terms {
@@ -330,33 +382,16 @@ summary {
   gap: 6px;
 }
 
-.chip {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.chip:hover {
-  background: var(--raised);
-}
-
-.chip[aria-expanded='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 .split {
   margin-left: auto;
 }
 
 .games {
-  margin: 12px 0 4px;
-  padding: 4px 16px 12px;
-  border-radius: 6px;
-  background: var(--raised);
+  margin: 10px 0 4px;
+  padding: 4px 12px 10px;
+  border: 1px solid;
+  border-color: var(--bevel-in);
+  background: var(--well);
 }
 
 .games ol {
@@ -395,11 +430,14 @@ summary {
   overflow: auto;
   max-height: 480px;
   margin-top: 8px;
+  border: 1px solid;
+  border-color: var(--bevel-in);
+  background: var(--well);
 }
 
 table {
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -418,13 +456,14 @@ thead th {
 }
 
 footer {
-  margin-top: 32px;
-  font-size: 13px;
+  margin-top: 24px;
+  font-size: 12px;
 }
 
 @media (max-width: 600px) {
   body {
-    padding: 14px 14px 32px;
+    margin: 0;
+    border: 0;
   }
 
   .search button {
