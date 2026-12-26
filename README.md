@@ -43,5 +43,5 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
 
 ## Documentation
 
-- [Data pipeline](docs/data.md): where the data comes from and what each stage holds
+- [Data pipeline](docs/data.md): where the data comes from, what each stage holds, and how the site is built
 - [Searching](docs/searching.md): the query language, and how it differs from Google's

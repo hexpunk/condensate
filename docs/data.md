@@ -1,14 +1,18 @@
 # Data pipeline
 
-Everything is written to `data/`, which is not checked in.
+Each stage reads only the output of the one before it.
 
-| Stage | Command | Output |
-|---|---|---|
-| Bronze | `npm run bronze` | `data/bronze.db`: what Steam returned |
-| Silver | `npm run silver` | `data/silver.db`: released games, n-grams and yearly counts |
-| Gold | `npm run gold` | `data/gold/`: small files that ship with the page |
+| Stage | Command | Output | When it runs again |
+|---|---|---|---|
+| Bronze | `npm run bronze` | `data/bronze.db`: what Steam returned | Adds to what is there |
+| Silver | `npm run silver` | `data/silver.db`: released games, n-grams and yearly counts | Replaced |
+| Gold | `npm run gold` | `data/gold/`: small files for the page | Replaced |
+| Site | `npm run build` | `dist/`: the finished site | Replaced |
 
-`npm run refine` runs silver and gold. `npm run update` runs all three and then builds the site.
+`npm run update` runs all four. `npm run refine` runs silver and gold. `data/` and `dist/` are not checked in.
+
+**Back up `data/bronze.db` if you care about its history.** Everything else can be rebuilt from it, but a new
+crawl can't bring back games that have left the store, or when each game was first seen.
 
 ## Bronze
 
@@ -17,34 +21,59 @@ already includes release information. The endpoint works without an API key, but
 it, so it could change. The documented alternative is `IStoreService/GetAppList`, which needs a key and
 has no release dates. They would have to come from `IStoreBrowseService/GetItems`.
 
-- `app` has one row per game: its name, Steam's release object as JSON, and when we first and last saw it.
-  Games that leave the store are kept.
-- `crawl` has one row per completed crawl.
+A crawl that returns less than 99.5% of the number of games Steam reports is discarded. Otherwise it is saved
+in one transaction.
 
-A crawl that returns less than 99.5% of the number of games Steam reports is discarded.
+**`app`** has one row for every game ever seen, released or not.
+
+| Column | Contents |
+|---|---|
+| `app_id` | Steam's app id |
+| `name` | The latest name that wasn't blank |
+| `release_json` | Steam's release object, unchanged. Its fields are listed in `src/steam.ts` |
+| `first_seen`, `last_seen` | Start times of the first and latest crawls that included the game |
+
+Games that leave the store keep their row, with an old `last_seen`, and stay in the later stages.
+
+**`crawl`** has one row per completed crawl: `started_at`, `finished_at`, `reported_total` (Steam's own count)
+and `received`. All times in bronze are Unix seconds.
 
 ## Silver
 
-Silver holds games that are already released and have a name.
+Silver holds the games in bronze that have a name and are released: Steam gives a release date, it had passed
+when the latest crawl started, and the game isn't marked as coming soon. The new database is built in a
+temporary file and then swapped in, so a failed run leaves the old one in place.
 
 - **Release date** is `steam_release_date` in Pacific time, which is the date shown on the store page.
   For a game that left early access, that is the full release. For an older game that came to Steam
   late, it is the date it arrived on Steam. Bronze also keeps `original_release_date` and
   `original_steam_release_date`, should we want to use them.
 - **Tokens** keep their capitalization. Trademark signs are dropped. Contractions, possessives, decimals
-  and acronyms stay whole (`Assassin's`, `40,000`, `S.T.A.L.K.E.R`). Hyphenated words are split. Chinese,
-  Japanese and Thai text is split into words with `Intl.Segmenter`.
+  and acronyms stay whole (`Assassin's`, `40,000`, `S.T.A.L.K.E.R`). Hyphenated words are split. `&` is a
+  word, and other punctuation is ignored. Chinese, Japanese and Thai text is split into words with
+  `Intl.Segmenter`. The rules are in `web/tokenize.ts`.
 - **2-grams** don't cross colons, brackets, slashes or spaced dashes, so "Half-Life 2: Episode Two" has no
   "2 Episode". They do cross commas, so "Papers, Please" is a 2-gram.
 
-| Table | Contents |
-|---|---|
-| `game` | App id, name, release date, year |
-| `ngram` | Each distinct 1-gram and 2-gram |
-| `ngram_game` | Which games contain an n-gram, and how many times |
-| `ngram_year` | Occurrences and games per n-gram per year |
-| `year_total` | All occurrences per n-gram length per year |
-| `meta` | When the crawl was made |
+| Table | Columns | Contents |
+|---|---|---|
+| `game` | `app_id`, `name`, `release_date`, `year` | Released games. Dates are `YYYY-MM-DD` |
+| `ngram` | `id`, `n`, `text` | Each distinct n-gram. `n` is its length, and the words in `text` are separated by a space |
+| `ngram_game` | `ngram_id`, `app_id`, `occurrences` | Which games contain an n-gram, and how many times each |
+| `ngram_year` | `ngram_id`, `year`, `occurrences`, `games` | The same, added up per year |
+| `year_total` | `n`, `year`, `occurrences` | All occurrences of n-grams of one length per year |
+| `meta` | `crawled_at` | Start time of the latest crawl, in Unix seconds |
+
+The chart's percentages are `ngram_year.occurrences` divided by `year_total.occurrences`. For example:
+
+```sql
+SELECT year, games, 100.0 * ngram_year.occurrences / year_total.occurrences AS percent
+FROM ngram
+JOIN ngram_year ON ngram_id = id
+JOIN year_total USING (n, year)
+WHERE text = 'Zombie'
+ORDER BY year;
+```
 
 ### Why not 3-grams?
 
@@ -65,8 +94,8 @@ Gold is split so that a visitor downloads only what a search needs. The formats 
 | `top.json` | Yearly counts for a bare `*` | When searching for `*` | 3 KB |
 | `chart/1/` (1,024 files) | Yearly counts for every 1-gram | When searching for one word | 1 KB typical |
 | `chart/2/` (1,024 files) | Yearly counts for every 2-gram | When searching for two words | 2 KB typical, 60 KB at most |
-| `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical |
-| `common/` (about 890 files) | Games containing each common word | When a list is opened | 3 to 8 KB |
+| `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical, 14 KB at most |
+| `common/` (about 890 files) | Games containing each common word | When a list is opened | 4 KB typical, 13 KB at most |
 
 - A hash of the lower-cased word picks its file in `chart/` and `names/`.
 - A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
@@ -75,3 +104,18 @@ Gold is split so that a visitor downloads only what a search needs. The formats 
 - The games for a 2-gram are found by loading its rarer word and picking out the names that match.
 - Some names repeat a word or use two capitalizations of it. `chart/` records those, so game counts for one
   n-gram and for case-insensitive searches are exact.
+- Browsers don't all split Chinese, Japanese and Thai the same way, so `names/` and `common/` include the
+  words we found in those names.
+
+## Site
+
+`npm run build` puts the page and the gold files together in `dist/`:
+
+1. Compiles the TypeScript in `web/` to JavaScript, without comments.
+2. Copies the code to `dist/assets/<hash>/` and the gold files to `dist/data/<hash>/`. Each hash is made from
+   the folder's contents, so browsers can keep the files forever and still pick up changes.
+3. Fills those folder names into `index.html`, and adds tags that make the browser fetch the code and
+   manifest straight away.
+4. Writes `_headers`, which sets the caching rules on hosts that support it.
+
+The [README](../README.md#deploying) covers deploying it.
