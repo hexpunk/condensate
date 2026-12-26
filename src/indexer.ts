@@ -48,7 +48,7 @@ interface Ngram {
 }
 
 /** Finds the n-grams that make the top ten for at least one range of years. */
-function topNgrams(ngrams: Ngram[], years: number): Ngram[] {
+function topNgrams<T extends { occurrences: number[] }>(ngrams: T[], years: number): T[] {
   // Most common first. The sort keeps equal n-grams in alphabetical order, so whichever is met
   // first wins a tie, exactly as when the page ranks them.
   const ranked = ngrams
@@ -58,10 +58,10 @@ function topNgrams(ngrams: Ngram[], years: number): Ngram[] {
       return { ngram, running, total };
     })
     .sort((a, b) => b.total - a.total);
-  const found = new Set<Ngram>();
+  const found = new Set<T>();
   for (let from = 0; from < years; from++) {
     for (let to = from + 1; to <= years; to++) {
-      const best: { ngram: Ngram; count: number }[] = [];
+      const best: { ngram: T; count: number }[] = [];
       for (const { ngram, running, total } of ranked) {
         const toBeat = best[TOP_REPLACEMENTS - 1]?.count ?? 0;
         if (total <= toBeat) {
@@ -80,6 +80,21 @@ function topNgrams(ngrams: Ngram[], years: number): Ngram[] {
     }
   }
   return ngrams.filter((ngram) => found.has(ngram));
+}
+
+/** Counts all capitalizations of an n-gram as one, in alphabetical order of the most common. */
+function mergeCase(ngrams: Ngram[]) {
+  const total = (ngram: Ngram): number => ngram.occurrences.reduce((sum, count) => sum + count, 0);
+  return [...Map.groupBy(ngrams, (ngram) => fold(ngram.text)).values()]
+    .map((variants) => ({
+      text: variants.reduce((best, ngram) => (total(ngram) > total(best) ? ngram : best)).text,
+      occurrences: variants.reduce(
+        (sums, ngram) => sums.map((sum, year) => sum + (ngram.occurrences[year] ?? 0)),
+        variants[0]?.occurrences.map(() => 0) ?? [],
+      ),
+      variants,
+    }))
+    .sort((a, b) => (a.text < b.text ? -1 : 1));
 }
 
 /** Lists the games that have a name and were out as of `now`, in release order. */
@@ -195,7 +210,11 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     for (const [shard, list] of shards) {
       files.set(chartPath(n, shard), chartShard(list));
     }
-    files.set(topPath(n), chartShard(topNgrams(sameLength, years)));
+    const top = new Set([
+      ...topNgrams(sameLength, years),
+      ...topNgrams(mergeCase(sameLength), years).flatMap((merged) => merged.variants),
+    ]);
+    files.set(topPath(n), chartShard(sameLength.filter((ngram) => top.has(ngram))));
   }
 
   const nameShards = new Map(SHARD_NAMES.map((shard) => [shard, new Set<number>()]));

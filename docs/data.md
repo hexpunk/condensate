@@ -71,7 +71,8 @@ them 10 to 20% smaller.
 
 - A hash of the lower-cased word picks its file in `chart/` and `names/`.
 - A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
-- `top/` holds every n-gram that is in the top ten for at least one range of years.
+- `top/` holds every n-gram that is in the top ten for at least one range of years, with and without
+  regard to capitalization.
 - **Common words** are those in more than 200 games. Their games are cut into pages of 200 in release order,
   and `common.json` gives the year each page starts.
 - The games for a 2-gram are found by loading its rarer word and picking out the names that match.

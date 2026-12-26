@@ -71,7 +71,10 @@ export const MANIFEST_PATH = 'manifest.json';
 /** A list of every CommonWord. */
 export const COMMON_PATH = 'common.json';
 
-/** A ChartShard of every n-gram among the TOP_REPLACEMENTS most common for some range of years. */
+/**
+ * A ChartShard of every n-gram among the TOP_REPLACEMENTS most common for some range of years, whether
+ * or not capitalization counts.
+ */
 export function topPath(n: number): string {
   return `top/${n}.json`;
 }

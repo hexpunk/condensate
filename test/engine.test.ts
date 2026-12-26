@@ -107,6 +107,32 @@ test('ranks wildcards within the chosen years', async () => {
   expect(await labels('* *', { yearStart: 2022 })).toStrictEqual(['Goat Farm']);
 });
 
+test('merges capitalizations in case-insensitive wildcards', async () => {
+  const { engine: mixed } = build([
+    [1, 'Goat Simulator', '2020-01-02'],
+    [2, 'Goat Simulator', '2020-01-03'],
+    [3, 'GOAT SIMULATOR goat simulator', '2020-01-04'],
+    [4, 'Farm simulator', '2020-01-05'],
+  ]);
+  const search = async (content: string, caseInsensitive: boolean) =>
+    (await mixed.search(content, { ...options, yearEnd: 2020, caseInsensitive })).series[0]
+      ?.children;
+  expect((await search('* simulator', false))?.map((child) => child.label)).toStrictEqual([
+    'Farm simulator',
+    'goat simulator',
+  ]);
+  const [goat, farm] = (await search('* simulator', true)) ?? [];
+  expect(goat?.label).toBe('Goat Simulator');
+  expect(goat?.games).toStrictEqual([3]);
+  expect(await appIds(mixed, goat?.texts ?? [], 2020, 2020)).toStrictEqual([1, 2, 3]);
+  expect(farm?.label).toBe('Farm simulator');
+  expect((await search('*', true))?.map((child) => child.label)).toStrictEqual([
+    'Simulator',
+    'Goat',
+    'Farm',
+  ]);
+});
+
 test('combines n-grams', async () => {
   expect((await first('(Goat + Farm)'))?.values).toStrictEqual([1 / 4, 1 / 2, 1]);
   expect((await first('(Farm / Goat)'))?.values).toStrictEqual([0, null, 1]);

@@ -59,6 +59,8 @@ interface Counts {
 
 interface Ngram extends Counts {
   text: string;
+  /** The capitalizations counted. Just the text itself, unless they are merged. */
+  texts: string[];
 }
 
 /** N-grams of one length, charted as their sum. */
@@ -135,7 +137,8 @@ class ChartTable {
       return [];
     }
     const occurrences = unpackYears(found.occurrences, this.years);
-    return [{ text, occurrences, games: this.withoutRepeats(occurrences, found.repeats) }];
+    const games = this.withoutRepeats(occurrences, found.repeats);
+    return [{ text, texts: [text], occurrences, games }];
   }
 
   /** Every capitalization, most common first. */
@@ -145,15 +148,32 @@ class ChartTable {
       .sort(byFrequency);
   }
 
-  /** The number of games containing any capitalization, given the sum of their occurrences. */
-  variantGames(text: string, occurrences: number[]): number[] {
-    return this.withoutRepeats(occurrences, this.foldedRepeats.get(fold(text)) ?? []);
+  /** Every capitalization counted as one n-gram, named after the most common. */
+  merged(text: string): Ngram[] {
+    const variants = this.variants(text);
+    const first = variants[0];
+    if (!first) {
+      return [];
+    }
+    const occurrences = first.occurrences.map((_, year) =>
+      sum(variants.map((variant) => variant.occurrences[year] ?? 0)),
+    );
+    const games = this.withoutRepeats(occurrences, this.foldedRepeats.get(fold(text)) ?? []);
+    return [
+      { text: first.text, texts: variants.map((variant) => variant.text), occurrences, games },
+    ];
   }
 
-  matching(test: (tokens: string[]) => boolean): Ngram[] {
-    return [...this.byText.keys()]
-      .filter((text) => test(text.split(' ')))
-      .flatMap((text) => this.exact(text));
+  /** The n-grams that fit a phrase, in which null stands for any word. */
+  matching(phrase: (string | null)[], caseInsensitive: boolean): Ngram[] {
+    const wanted = phrase.map((word) => (word !== null && caseInsensitive ? fold(word) : word));
+    const fits = (text: string): boolean => {
+      const words = text.split(' ');
+      return wanted.every((word, i) => word === null || word === words[i]);
+    };
+    return caseInsensitive
+      ? [...this.byFolded.keys()].filter(fits).flatMap((text) => this.merged(text))
+      : [...this.byText.keys()].filter(fits).flatMap((text) => this.exact(text));
   }
 }
 
@@ -222,7 +242,7 @@ export class Engine {
       word === undefined ? topPath(tokens.length) : chartPath(tokens.length, shardOf(fold(word)));
     const table = await this.chart(path);
     return table
-      .matching((found) => tokens.every((token, i) => token === null || token === found[i]))
+      .matching(tokens, options.caseInsensitive)
       .map((ngram) => ({ ngram, count: sum(this.clip(ngram.occurrences, options)) }))
       .filter(({ count }) => count > 0)
       .sort((a, b) => b.count - a.count || byFrequency(a.ngram, b.ngram))
@@ -272,7 +292,7 @@ export class Engine {
     const table = await this.phraseChart(expr.tokens);
     const variants = table.variants(text);
     const group = this.sumGroup(variants.length > 1 ? 'case-insensitive' : 'ngram', variants);
-    return { ...group, games: table.variantGames(text, group.occurrences), gamesExact: true };
+    return { ...group, games: table.merged(text)[0]?.games ?? group.games, gamesExact: true };
   }
 
   private shares(n: number, occurrences: number[], options: QueryOptions): (number | null)[] {
@@ -329,7 +349,7 @@ export class Engine {
     // An n-gram used twice, as in (a / (a + b)), only counts once towards the games.
     const distinct = [
       ...new Map(
-        groups.map((group) => [group.ngrams.map((ngram) => ngram.text).join('\n'), group]),
+        groups.map((group) => [group.ngrams.flatMap((ngram) => ngram.texts).join('\n'), group]),
       ).values(),
     ].filter((group) => group.ngrams.length > 0);
     const first = distinct[0];
@@ -343,7 +363,7 @@ export class Engine {
       values,
       games: this.clip(this.add(distinct.map((group) => group.games)), options),
       gamesExact: distinct.length === 1 && first.gamesExact,
-      texts: [...new Set(ngrams.map((ngram) => ngram.text))],
+      texts: [...new Set(ngrams.flatMap((ngram) => ngram.texts))],
     };
     if (expr.type === 'binary' || expr.type === 'scale') {
       return { ...base, type: 'composition', children: [] };
@@ -355,7 +375,7 @@ export class Engine {
       values: this.shares(expr.tokens.length, ngram.occurrences, options),
       games: this.clip(ngram.games, options),
       gamesExact: true,
-      texts: [ngram.text],
+      texts: ngram.texts,
       children: [],
     });
     if (first.type === 'ngram') {
