@@ -1,5 +1,6 @@
 import {
   END,
+  hasLetters,
   isEdge,
   MAX_N,
   normalizeQuery,
@@ -125,17 +126,12 @@ function readParts(text: string): Part[] {
     if (message !== null) {
       return [{ kind: 'invalid', message }];
     }
-    const [before = '', after, ...more] = word.split(INFLECTION);
-    if (after === undefined) {
-      return [{ kind: 'words', value: word }];
-    }
-    // Two in one word are reported before either is checked.
-    if (more.length > 0) {
-      return [{ kind: 'invalid', message: ONE_INFLECTION }];
-    }
+    // Each _INF holds the text before it, back to the last one, and the rest are words.
+    const pieces = word.split(INFLECTION);
+    const rest = pieces.pop() ?? '';
     return [
-      { kind: 'inflection', word: before },
-      { kind: 'words', value: after },
+      ...pieces.map((before): Part => ({ kind: 'inflection', word: before })),
+      { kind: 'words', value: rest },
     ];
   });
 }
@@ -285,7 +281,7 @@ class Parser {
 
     const addWords = (text: string): void => {
       const words = tokenize(text);
-      if (words.length === 0 && /[\p{L}\p{N}]/u.test(text)) {
+      if (words.length === 0 && hasLetters(text)) {
         throw new QueryError(`“${text}” is not indexed as a word on its own`);
       }
       // Smileys like :) are the only words with these symbols.
