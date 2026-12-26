@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { GAMES, gamesWith, type FixtureGame } from './fixture.ts';
+import { gamesLabel, gamesWith, type FixtureGame } from './fixture.ts';
 import type { ListedYear } from './site.ts';
 import { useSite } from './useSite.ts';
 
@@ -11,13 +11,11 @@ const UTC_DAY = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-const plural = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'game' : 'games'}`;
-
 /** How the list should show these games, once every one is listed. */
 function listOf(games: FixtureGame[]): ListedYear[] {
   return [...Map.groupBy(games, (game) => game.date.slice(0, 4))].map(([year, inYear]) => ({
     year,
-    label: plural(inYear.length),
+    label: gamesLabel(inYear.length),
     games: inYear.map((game) => ({
       date: game.date,
       day: UTC_DAY.format(new Date(game.date)),
@@ -50,15 +48,15 @@ it('lists every game of a word once, oldest first, a hundred at a time', async (
   ]);
   await s.clickInRow('Simulator', 'All');
   const first = await s.list('Simulator');
-  expect(first.status).toBe(`First 100 of ${plural(games.length)}, oldest first`);
+  expect(first.status).toBe(`First 100 of ${gamesLabel(games.length)}, oldest first`);
   expect(first.button).toBe('Show more');
   expect(first.years.flatMap((year) => year.games)).toHaveLength(100);
   await s.clickInRow('Simulator', 'Show more');
   expect((await s.list('Simulator')).status).toBe(
-    `First 200 of ${plural(games.length)}, oldest first`,
+    `First 200 of ${gamesLabel(games.length)}, oldest first`,
   );
   const all = await s.listAll('Simulator');
-  expect(all.status).toBe(`${plural(games.length)}, oldest first`);
+  expect(all.status).toBe(`${gamesLabel(games.length)}, oldest first`);
   expect(all.button).toBe(null);
   expect(all.years).toStrictEqual(listOf(games));
 });
@@ -68,7 +66,7 @@ it("a range of years lists only that range's games", async () => {
   await s.clickInRow('Simulator', '2012–2014');
   const games = inYears(gamesWith('Simulator'), 2012, 2014);
   const list = await s.listAll('Simulator');
-  expect(list.status).toBe(`${plural(games.length)}, oldest first`);
+  expect(list.status).toBe(`${gamesLabel(games.length)}, oldest first`);
   expect(list.years).toStrictEqual(listOf(games));
 });
 
@@ -97,7 +95,9 @@ it('clicking the open button closes the list, and opening it again starts over',
   expect(await open()).toBe(0);
   expect(await expanded()).toStrictEqual([]);
   await s.clickInRow('Simulator', 'All');
-  expect((await s.list('Simulator')).status).toBe(`First 100 of ${plural(total)}, oldest first`);
+  expect((await s.list('Simulator')).status).toBe(
+    `First 100 of ${gamesLabel(total)}, oldest first`,
+  );
   expect(await expanded()).toStrictEqual([`All ${total}`]);
   // Another range takes its place.
   await s.clickInRow('Simulator', '2022–2024');
@@ -108,15 +108,13 @@ it('clicking the open button closes the list, and opening it again starts over',
 it('a sum counts games in both lines once, once all of them are listed', async () => {
   const s = site();
   await s.load('?content=(Goat %2B Farm)');
-  const both = GAMES.filter((game) => /\b(?:Goat|Farm)\b/.test(game.name)).sort(
-    (a, b) => a.date.localeCompare(b.date) || a.appId - b.appId,
-  );
+  const both = gamesWith(['Goat', 'Farm']);
   const counted = gamesWith('Goat').length + gamesWith('Farm').length;
   expect(counted).toBeGreaterThan(both.length);
   expect((await s.chips('(Goat + Farm)'))[0]).toBe(`All (up to ${counted})`);
   await s.clickInRow('(Goat + Farm)', 'All');
   const list = await s.listAll('(Goat + Farm)');
-  expect(list.status).toBe(`${plural(both.length)}, oldest first`);
+  expect(list.status).toBe(`${gamesLabel(both.length)}, oldest first`);
   expect(list.years).toStrictEqual(listOf(both));
   expect((await s.chips('(Goat + Farm)'))[0]).toBe(`All ${both.length}`);
 });

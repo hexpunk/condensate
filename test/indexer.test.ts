@@ -1,9 +1,7 @@
 import { expect, test } from 'vitest';
-import { buildIndex } from '../src/indexer.ts';
-import { Engine } from '../web/engine.ts';
-import { MANIFEST_PATH, PAGE_GAMES } from '../web/index-format.ts';
-import type { Manifest } from '../web/index-format.ts';
+import { PAGE_GAMES } from '../web/index-format.ts';
 import { fold, ngramsOf, tokenize, tokenizePhrases } from '../web/tokenize.ts';
+import { at, engineFor } from './build.ts';
 
 const FIRST_YEAR = 2019;
 const LAST_YEAR = 2022;
@@ -28,18 +26,10 @@ const GAMES = NAMES.map((name, i) => ({
   year: FIRST_YEAR + (i % (LAST_YEAR - FIRST_YEAR + 1)),
 }));
 
-const files = buildIndex(
-  GAMES.map(({ appId, name, year }) => ({
-    appId,
-    name,
-    release: { steam_release_date: Date.parse(`${year}-06-15T20:00:00Z`) / 1000 },
-  })),
-  Date.parse('2024-01-01') / 1000,
+const { engine, years: YEARS } = engineFor(
+  GAMES.map(({ appId, name, year }) => ({ appId, name, date: `${year}-06-15` })),
+  at('2024-01-01'),
 );
-const engine = new Engine(files.get(MANIFEST_PATH) as Manifest, async (path) =>
-  JSON.parse(JSON.stringify(files.get(path))),
-);
-const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
 
 /** The n-grams of every game, worked out without the index. */
 const RECOUNT = GAMES.map((game) => ({

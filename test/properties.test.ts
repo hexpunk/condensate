@@ -1,11 +1,8 @@
 import { fc, test } from '@fast-check/vitest';
 import { expect, vi } from 'vitest';
-import { buildIndex } from '../src/indexer.ts';
-import { Engine } from '../web/engine.ts';
-import type { QueryOptions, Series } from '../web/engine.ts';
-import { MANIFEST_PATH } from '../web/index-format.ts';
-import type { Manifest } from '../web/index-format.ts';
+import type { Engine, QueryOptions, Series } from '../web/engine.ts';
 import { fold, ngramsOf, normalizeQuery, SMILEY, tokenizePhrases } from '../web/tokenize.ts';
+import { at, engineFor } from './build.ts';
 
 /**
  * Searches for made-up names full of unusual characters, checked against counts made directly
@@ -53,32 +50,16 @@ const world = fc
   .map((games): Named[] => games.map((game, i) => ({ appId: i + 1, ...game })));
 
 function build(games: Named[]) {
-  const files = buildIndex(
-    games.map(({ appId, name, year }) => ({
-      appId,
-      name,
-      release: { steam_release_date: Date.parse(`${year}-06-01T12:00:00Z`) / 1000 },
-    })),
-    Date.parse('2020-01-01T00:00:00Z') / 1000,
+  const { engine, years } = engineFor(
+    games.map(({ appId, name, year }) => ({ appId, name, date: `${year}-06-01` })),
+    at('2020-01-01'),
   );
-  const manifest = files.get(MANIFEST_PATH) as Manifest;
-  const engine = new Engine(manifest, async (path) => {
-    const file = files.get(path);
-    if (file === undefined) {
-      throw new Error(`${path} doesn't exist`);
-    }
-    return structuredClone(file);
-  });
   const options = (caseInsensitive: boolean, smoothing = 0): QueryOptions => ({
     yearStart: engine.firstYear,
     yearEnd: engine.lastYear,
     smoothing,
     caseInsensitive,
   });
-  const years = Array.from(
-    { length: engine.lastYear - engine.firstYear + 1 },
-    (_, i) => engine.firstYear + i,
-  );
   return { engine, options, years };
 }
 

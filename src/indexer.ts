@@ -11,6 +11,8 @@ import {
   packDates,
   packYears,
   PAGE_GAMES,
+  PHRASE_SHAPES,
+  releaseOrder,
   SHARD_NAMES,
   shardOf,
   TOP_REPLACEMENTS,
@@ -25,13 +27,11 @@ import type {
   YearCounts,
 } from '../web/index-format.ts';
 import {
-  END,
   fold,
   hasUnspacedScript,
   isEdge,
   MAX_N,
   ngramsOf,
-  START,
   tokenizePhrases,
   wordsOf,
 } from '../web/tokenize.ts';
@@ -101,7 +101,7 @@ function releasedGames(source: SteamGame[], now: number): Omit<Game, 'year'>[] {
       const date = releaseDate(release, now);
       return date === null || name.trim() === '' ? [] : [{ appId, name: name.trim(), date }];
     })
-    .sort((a, b) => (a.date === b.date ? a.appId - b.appId : a.date < b.date ? -1 : 1));
+    .sort((a, b) => releaseOrder(a.date, a.appId, b.date, b.appId));
 }
 
 /** Turns the games Steam lists into the files the page loads, keyed by path. */
@@ -200,36 +200,25 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     ...Map.groupBy(list, (ngram) => fold(ngram.text)).values(),
   ];
 
-  // Even empty files are written, so that searching for an unknown word doesn't fail.
+  // Every file a search can ask for is written, even an empty one, so that no search fails to load
+  // one, as for an unknown word or for "* *" when no name has two words.
   const shards = new Map<string, Ngram[]>();
-  for (let n = 1; n <= MAX_N; n++) {
-    const words = Array.from({ length: n }, () => null);
+  const tops = new Map<string, Ngram[]>();
+  for (const shape of PHRASE_SHAPES) {
+    tops.set(topPath(shape), []);
     for (const shard of SHARD_NAMES) {
-      shards.set(chartPath(words, shard), []);
-      shards.set(chartPath([START, ...words], shard), []);
+      shards.set(chartPath(shape, shard), []);
     }
   }
-  // An n-gram goes under each of its words, so that a wildcard in any position needs one file.
   for (const ngram of sorted) {
-    const words = wordsOf(ngram.tokens);
-    for (const shard of new Set(words.map(shardOf))) {
+    tops.get(topPath(ngram.tokens))?.push(ngram);
+    // An n-gram goes under each of its words, so that a wildcard in any position needs one file.
+    for (const shard of new Set(wordsOf(ngram.tokens).map(shardOf))) {
       shards.get(chartPath(ngram.tokens, shard))?.push(ngram);
     }
   }
   for (const [path, list] of shards) {
     files.set(path, chartShard(list));
-  }
-
-  // Likewise for the most common n-grams of each kind, as in "* *" when no name has two words.
-  const tops = new Map<string, Ngram[]>();
-  for (let n = 1; n <= MAX_N; n++) {
-    const words = Array.from({ length: n }, () => null);
-    for (const phrase of [words, [START, ...words], [...words, END]]) {
-      tops.set(topPath(phrase), []);
-    }
-  }
-  for (const ngram of sorted) {
-    tops.get(topPath(ngram.tokens))?.push(ngram);
   }
   for (const [path, list] of tops) {
     const top = new Set([

@@ -1,12 +1,9 @@
 import { expect, it } from 'vitest';
-import { GAMES, gamesWith } from './fixture.ts';
+import { DEFAULT_TERMS, GAMES, gamesLabel, gamesWith, SIMULATED } from './fixture.ts';
 import type { Site } from './site.ts';
 import { useSite } from './useSite.ts';
 
 const site = useSite();
-
-const DEFAULT_TERMS = ['Zombie', 'Dungeon', 'Simulator', 'Escape'];
-const SIMULATED = ['Bus', 'Cooking', 'Farm', 'Fishing', 'Flight', 'Goat', 'Train', 'Truck'];
 
 /** The rows of the tooltip, after its year. */
 const tooltip = (s: Site) =>
@@ -47,7 +44,7 @@ it("the arrow keys step through the years, with each line's games that year", as
     expect(shown.year).toBe(String(year));
     const counts = DEFAULT_TERMS.map((term) => {
       const games = gamesWith(term).filter((game) => game.date.startsWith(String(year))).length;
-      return `${term} (${games} ${games === 1 ? 'game' : 'games'})`;
+      return `${term} (${gamesLabel(games)})`;
     });
     expect(shown.rows.map((row) => row.text).toSorted()).toStrictEqual(counts.toSorted());
   }
@@ -119,10 +116,14 @@ it('the Split and Merge buttons do the same as right-clicking', async () => {
 
 it('the table has a row for each year and a column for each line', async () => {
   const s = site();
+  const read = () =>
+    s.page.$eval('#table', (t) =>
+      [...t.querySelectorAll('tr')].map((row) => [...row.cells].map((cell) => cell.textContent)),
+    );
+  // It's filled in when it opens.
   await s.page.click('#table-view summary');
-  const table = await s.page.$eval('#table', (t) =>
-    [...t.querySelectorAll('tr')].map((row) => [...row.cells].map((cell) => cell.textContent)),
-  );
+  await s.page.waitForSelector('#table tbody tr');
+  const table = await read();
   expect(table[0]).toStrictEqual(['Year', ...DEFAULT_TERMS]);
   expect(table.slice(1).map((row) => row[0])).toStrictEqual(
     Array.from({ length: 19 }, (_, i) => String(2006 + i)),
@@ -130,6 +131,9 @@ it('the table has a row for each year and a column for each line', async () => {
   for (const row of table.slice(1)) {
     expect(row.slice(1)).toStrictEqual(DEFAULT_TERMS.map(() => expect.stringMatching(/%$/)));
   }
+  // And kept up to date while it's open.
+  await s.search('Goat');
+  expect((await read())[0]).toStrictEqual(['Year', 'Goat']);
 });
 
 it('fits on a phone without scrolling sideways', async () => {

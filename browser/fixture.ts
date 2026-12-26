@@ -30,11 +30,15 @@ function spread(count: number, from: number, to: number, name: (i: number) => st
 
 const pick = (words: string[]) => (i: number) => words[i % words.length]!;
 
-const SIMULATED = pick(['Goat', 'Farm', 'Truck', 'Bus', 'Train', 'Flight', 'Fishing', 'Cooking']);
+/** The words before "Simulator" in the names of games. */
+export const SIMULATED = ['Goat', 'Farm', 'Truck', 'Bus', 'Train', 'Flight', 'Fishing', 'Cooking'];
+
+/** The words of the page's default search, which these games have plenty of. */
+export const DEFAULT_TERMS = ['Zombie', 'Dungeon', 'Simulator', 'Escape'];
 
 const RELEASED = [
   // More than the page lists at once, and more than one page of the index.
-  ...spread(300, 2008, 2024, (i) => `${SIMULATED(i)} Simulator`),
+  ...spread(300, 2008, 2024, (i) => `${pick(SIMULATED)(i)} Simulator`),
   ...spread(30, 2009, 2024, (i) => `Zombie ${pick(['Rush', 'Hunter', 'Island', 'Night'])(i)}`),
   ...spread(20, 2006, 2023, (i) => `Dungeon ${pick(['Delve', 'Crawler', 'Keeper', 'Master'])(i)}`),
   ...spread(15, 2012, 2024, (i) => `Escape ${pick(['Room', 'Velocity', 'Plan'])(i)}`),
@@ -65,9 +69,21 @@ export const STEAM_GAMES: SteamGame[] = [
   { appId: 9999, name: 'Zombie Sequel', release: { is_coming_soon: true } },
 ];
 
-/** The games with this word in their names, as the page lists them: by date, then by app. */
-export function gamesWith(word: string): FixtureGame[] {
-  return GAMES.filter((game) => game.name.split(' ').includes(word)).sort(
+/**
+ * The games with any of these words in their names, in the order the page lists them: by date,
+ * then by app.
+ */
+export function gamesWith(
+  words: string | string[],
+  { caseInsensitive = false } = {},
+): FixtureGame[] {
+  const fold = (text: string) => (caseInsensitive ? text.toLowerCase() : text);
+  const wanted = new Set([words].flat().map(fold));
+  return GAMES.filter((game) => game.name.split(' ').some((word) => wanted.has(fold(word)))).sort(
     (a, b) => a.date.localeCompare(b.date) || a.appId - b.appId,
   );
 }
+
+/** A number of games, as the page writes it. */
+export const gamesLabel = (count: number) =>
+  `${count.toLocaleString()} ${count === 1 ? 'game' : 'games'}`;

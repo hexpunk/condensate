@@ -119,11 +119,12 @@ export class Chart {
       }
     }
     this.active = null;
-    this.cursor = null;
     this.render();
   }
 
   private render(): void {
+    // The tooltip starts hidden, so no year is shown.
+    this.cursor = null;
     this.width = this.root.clientWidth;
     const { lines, width } = this;
     if (width === 0 || lines.length === 0) {
@@ -298,7 +299,12 @@ export class Chart {
 
     svg.addEventListener('pointermove', (event) => {
       const { index, nearest } = locate(event);
-      this.active = nearest?.id ?? null;
+      const active = nearest?.id ?? null;
+      // Most moves stay in the same year, near the same line.
+      if (index === this.cursor && active === this.active) {
+        return;
+      }
+      this.active = active;
       showYear(index);
     });
     svg.addEventListener('pointerleave', () => {

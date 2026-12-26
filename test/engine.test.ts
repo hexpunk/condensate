@@ -1,36 +1,20 @@
 import { expect, test } from 'vitest';
-import { buildIndex } from '../src/indexer.ts';
 import { Engine, smooth } from '../web/engine.ts';
 import type { QueryOptions } from '../web/engine.ts';
-import { COMMON_PATH, MANIFEST_PATH, packDates, PAGE_GAMES } from '../web/index-format.ts';
+import { COMMON_PATH, packDates, PAGE_GAMES } from '../web/index-format.ts';
 import type { Manifest, NameBlock } from '../web/index-format.ts';
+import { at, engineFor, yearsBetween } from './build.ts';
 
-const at = (date: string) => Date.parse(`${date}T20:00:00Z`) / 1000;
 const NOW = at('2024-01-01');
 
 type GameRow = [appId: number, name: string, date: string, soon?: boolean];
 
 /** Builds an engine, and records which files it loads, besides the list of common words. */
-function build(games: GameRow[]) {
-  const files = buildIndex(
-    games.map(([appId, name, date, soon]) => ({
-      appId,
-      name,
-      release: { steam_release_date: at(date), is_coming_soon: soon ?? false },
-    })),
+const build = (games: GameRow[]) =>
+  engineFor(
+    games.map(([appId, name, date, soon]) => ({ appId, name, date, soon })),
     NOW,
   );
-  const loaded: string[] = [];
-  const manifest = files.get(MANIFEST_PATH) as Manifest;
-  const engine = new Engine(manifest, async (path) => {
-    if (path !== COMMON_PATH) {
-      loaded.push(path);
-    }
-    expect(files.has(path), `${path} exists`).toBe(true);
-    return JSON.parse(JSON.stringify(files.get(path)));
-  });
-  return { engine, manifest, loaded };
-}
 
 const { engine, manifest } = build([
   [4, 'Goat Farm', '2022-03-01'],
@@ -61,7 +45,7 @@ async function appIds(
   start: number,
   end: number,
 ): Promise<number[]> {
-  const years = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  const years = yearsBetween(start, end);
   return (await Array.fromAsync(from.listGames(texts, years))).map((game) => game.appId);
 }
 

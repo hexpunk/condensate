@@ -1,14 +1,23 @@
 import { expect, it } from 'vitest';
-import { GAMES } from './fixture.ts';
+import { DEFAULT_TERMS, gamesWith } from './fixture.ts';
 import type { Site } from './site.ts';
 import { useSite } from './useSite.ts';
 
 const site = useSite();
 
-const DEFAULT_CONTENT = 'Zombie,Dungeon,Simulator,Escape';
+const DEFAULT_CONTENT = DEFAULT_TERMS.join(',');
 
 const value = (s: Site, selector: string) =>
   s.page.$eval(selector, (e) => (e as HTMLInputElement).value);
+
+/** How many years the data table has, opening it if it's closed, since it's filled in then. */
+async function tableRows(s: Site): Promise<number> {
+  if (!(await s.page.$eval('#table-view', (e) => (e as HTMLDetailsElement).open))) {
+    await s.page.click('#table-view summary');
+    await s.page.waitForSelector('#table tbody tr');
+  }
+  return s.page.$$eval('#table tbody tr', (rows) => rows.length);
+}
 
 const resultsShown = (s: Site) => s.page.$eval('#results', (e) => !(e as HTMLElement).hidden);
 
@@ -52,9 +61,7 @@ it.each([
   const s = site();
   await s.load(query);
   expect([await value(s, '#year-start'), await value(s, '#year-end')]).toStrictEqual([start, end]);
-  expect(await s.page.$$eval('#table tbody tr', (rows) => rows.length)).toBe(
-    Number(end) - Number(start) + 1,
-  );
+  expect(await tableRows(s)).toBe(Number(end) - Number(start) + 1);
 });
 
 it('the arrows beside the years step them, within the data', async () => {
@@ -69,7 +76,7 @@ it('the arrows beside the years step them, within the data', async () => {
   expect(await s.page.evaluate(() => location.search)).toContain('year_start=2007');
   expect(await click('#year-end ~ .up')).toStrictEqual(['2007', '2024']);
   expect(await click('#year-end ~ .down')).toStrictEqual(['2007', '2023']);
-  expect(await s.page.$$eval('#table tbody tr', (rows) => rows.length)).toBe(17);
+  expect(await tableRows(s)).toBe(17);
 });
 
 it('years typed the wrong way round are swapped', async () => {
@@ -95,7 +102,7 @@ it('changing the options searches again', async () => {
   await s.page.click('#case-insensitive');
   await s.settled();
   expect(await s.terms()).toStrictEqual(['goat (All)']);
-  const anyCase = GAMES.filter((game) => game.name.toLowerCase().split(' ').includes('goat'));
+  const anyCase = gamesWith('goat', { caseInsensitive: true });
   expect(await s.chips('goat (All)')).toContain(`All ${anyCase.length}`);
   await s.page.select('#smoothing', '0');
   await s.settled();

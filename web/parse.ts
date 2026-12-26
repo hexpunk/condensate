@@ -1,4 +1,13 @@
-import { END, isEdge, MAX_N, normalizeQuery, SMILEY, START, tokenizePhrases } from './tokenize.ts';
+import {
+  END,
+  isEdge,
+  MAX_N,
+  normalizeQuery,
+  SMILEY,
+  START,
+  tokenize,
+  tokenizePhrases,
+} from './tokenize.ts';
 
 export type Expr =
   | { type: 'ngram'; tokens: string[]; inflect: number | null }
@@ -33,9 +42,9 @@ const SYNTAX = new RegExp(
   ].join('|'),
   'gu',
 );
-/** An operator that touches what is next to it, so it can't be one. */
+/** An operator that touches what is next to it, so it is text, as in "Cats-" or "/Dogs". */
 const UNSPACED_OPERATOR = /^[-+/]|[-+/]$/;
-/** Operators that can be text, as in [and/or] or C++, though no word contains them. */
+/** Operators that can be text, as in C++ or [Cats/], though no word contains them. */
 const OPERATOR_SYMBOLS = /[+/*()]/g;
 const EDGES = /_START_|_END_/gi;
 const INFLECTION = /_INF(?![\p{L}\p{M}\p{N}])/giu;
@@ -197,8 +206,9 @@ class Parser {
     if (this.op() === '(') {
       this.position++;
       const inner = this.sum();
+      // checkParentheses has made sure each ( has its ), so something else is in the way.
       if (this.op() !== ')') {
-        throw new QueryError('a parenthesis is not closed');
+        throw this.unexpected();
       }
       this.position++;
       return inner;
@@ -212,7 +222,7 @@ class Parser {
     let inflect: number | null = null;
 
     const addWords = (text: string): void => {
-      const words = tokenizePhrases(text).flat();
+      const words = tokenize(text);
       if (words.length === 0 && /[\p{L}\p{N}]/u.test(text)) {
         throw new QueryError(`“${text}” is not indexed as a word on its own`);
       }
@@ -261,10 +271,8 @@ class Parser {
         for (const piece of lexeme.value.split(/\s+/).filter((part) => part !== '')) {
           addPiece(piece);
         }
-      } else if (lexeme?.kind === 'text') {
-        if (/^[-+/]$/.test(lexeme.value)) {
-          throw new QueryError(spacing(lexeme.value));
-        }
+      } else if (lexeme?.kind === 'text' && !/^[-+/]$/.test(lexeme.value)) {
+        // An operator alone that touches a parenthesis is text, and isn't part of the phrase.
         addPiece(lexeme.value);
       } else if (lexeme?.kind === 'wildcard') {
         tokens.push(null);
@@ -280,7 +288,7 @@ class Parser {
       this.position++;
     }
     if (this.position === start) {
-      throw new QueryError(this.missingPhrase(start));
+      throw new QueryError(this.missingPhrase());
     }
     this.checkBreaks(start);
     checkPhrase(tokens);
@@ -295,9 +303,13 @@ class Parser {
   }
 
   /** Explains why there is no phrase where one should be. */
-  private missingPhrase(start: number): string {
-    const previous = this.lexemes[start - 1];
-    const next = this.lexemes[start];
+  private missingPhrase(): string {
+    const unspaced = this.unspacedOperator();
+    if (unspaced !== null) {
+      return unspaced;
+    }
+    const previous = this.lexemes[this.position - 1];
+    const next = this.lexemes[this.position];
     const isOp = (lexeme: Lexeme | undefined, value: string) =>
       lexeme?.kind === 'op' && lexeme.value === value;
     if (isOp(previous, '(') && isOp(next, ')')) {
@@ -311,6 +323,23 @@ class Parser {
       : 'there is no word to search for';
   }
 
+  /** Says so when an operator where parsing stopped touches the lexeme beside it, as in "(a)/(b)". */
+  private unspacedOperator(): string | null {
+    for (const lexeme of [this.lexemes[this.position - 1], this.lexemes[this.position]]) {
+      const symbol =
+        lexeme?.kind === 'text' ? UNSPACED_OPERATOR.exec(lexeme.value)?.[0] : undefined;
+      if (symbol !== undefined) {
+        return `${symbol} needs a space on each side to be an operator`;
+      }
+    }
+    return null;
+  }
+
+  /** Explains why the lexeme where parsing stopped doesn't fit there. */
+  unexpected(): QueryError {
+    return new QueryError(this.unspacedOperator() ?? 'an operator is missing or out of place');
+  }
+
   /**
    * Names are split into phrases at symbols like / ; | ~, and n-grams never cross them, so neither
    * can a search. The phrase is checked as typed, since a lexeme alone can hide a break, as in
@@ -318,15 +347,12 @@ class Parser {
    */
   private checkBreaks(start: number): void {
     let typed = '';
-    for (let i = start; i < this.position; i++) {
-      const lexeme = this.lexemes[i];
-      const previous = this.lexemes[i - 1];
-      if (lexeme === undefined) {
-        continue;
+    let end: number | null = null;
+    for (const lexeme of this.lexemes.slice(start, this.position)) {
+      if (end !== null) {
+        typed += this.text.slice(end, lexeme.start);
       }
-      if (i > start && previous !== undefined) {
-        typed += this.text.slice(previous.end, lexeme.start) || ' ';
-      }
+      end = lexeme.end;
       // A wildcard stands for a word.
       typed +=
         lexeme.kind === 'op' || lexeme.kind === 'wildcard'
@@ -342,10 +368,6 @@ class Parser {
   }
 }
 
-function spacing(symbol: string): string {
-  return `${symbol} needs a space on each side to be an operator`;
-}
-
 /** Reads a search term, and lists the symbols in it that are searched without, like the + in C++. */
 export function readTerm(term: string): { expr: Expr; ignored: string[] } {
   const { text, lexemes } = lex(normalizeQuery(term));
@@ -353,15 +375,7 @@ export function readTerm(term: string): { expr: Expr; ignored: string[] } {
   const parser = new Parser(text, lexemes);
   const expr = parser.sum();
   if (parser.position < lexemes.length) {
-    // As in "(Cats)/(Dogs)", where the / is text.
-    const around = [lexemes[parser.position - 1], lexemes[parser.position]];
-    const unspaced = around
-      .filter((lexeme) => lexeme?.kind === 'text')
-      .map((lexeme) => UNSPACED_OPERATOR.exec(lexeme?.value ?? '')?.[0])
-      .find((symbol) => symbol !== undefined);
-    throw new QueryError(
-      unspaced === undefined ? 'an operator is missing or out of place' : spacing(unspaced),
-    );
+    throw parser.unexpected();
   }
   return { expr, ignored: [...parser.ignored] };
 }

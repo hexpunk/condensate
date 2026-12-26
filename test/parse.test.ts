@@ -52,6 +52,8 @@ const searches: [string, Expr][] = [
   ['Cave Story+ _END_', word('Cave', 'Story', '_END_')],
   ['(Cat+Cats)', word('Cat', 'Cats')],
   ['Gal*Gun', word('Gal', 'Gun')],
+  ['[Half]-Life', word('Half', 'Life')],
+  ['*-Origin', wildcard(null, 'Origin')],
   // Operators need a typed space on each side
   ['(Goat*10)', word('Goat', '10')],
   ['2*3', word('2', '3')],
@@ -147,6 +149,10 @@ test.each([
   ['Cats/(Dogs)', /\/ needs a space on each side/],
   ['(Cats)/Dogs', /\/ needs a space on each side/],
   ['Goat* 10', /one or two words/],
+  ['(- Cats)', /- needs a space on each side/],
+  ['(Cats -(Dogs))', /- needs a space on each side/],
+  ['(Cats (Dogs))', /operator is missing/],
+  ['(Cats * 2 Dogs)', /operator is missing/],
 ])('explains why it cannot search for "%s"', (term, message) => {
   expect(() => parseTerm(term)).toThrow(message);
 });

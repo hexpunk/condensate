@@ -47,6 +47,7 @@ const smoothingInput = byId('smoothing', HTMLSelectElement);
 const results = byId('results', HTMLElement);
 const notices = byId('notices', HTMLElement);
 const termList = byId('terms', HTMLUListElement);
+const tableView = byId('table-view', HTMLDetailsElement);
 const table = byId('table', HTMLTableElement);
 
 const chart = new Chart(byId('chart', HTMLElement), toggle);
@@ -173,7 +174,10 @@ function render(): void {
     rows.push(row);
   }
   termList.replaceChildren(...rows);
-  renderTable(all);
+  // The table is closed unless someone opens it, so it's only filled in then.
+  if (tableView.open) {
+    renderTable(all);
+  }
 }
 
 interface YearRange {
@@ -431,6 +435,11 @@ function submit(): void {
   void load();
 }
 
+tableView.addEventListener('toggle', () => {
+  if (tableView.open) {
+    renderTable(entries());
+  }
+});
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   submit();

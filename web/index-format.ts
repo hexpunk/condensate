@@ -81,6 +81,12 @@ function lengthOf(phrase: Phrase): number {
   return phrase.filter((token) => !isEdge(token)).length;
 }
 
+/** Every kind of phrase there is, written as wildcards: each length, alone or at an edge. */
+export const PHRASE_SHAPES: Phrase[] = Array.from({ length: MAX_N }, (_, i) => {
+  const words = Array.from({ length: i + 1 }, () => null);
+  return [words, [START, ...words], [...words, END]];
+}).flat();
+
 /**
  * For a phrase of only wildcards, a ChartShard of every n-gram that fits it and is among the
  * TOP_REPLACEMENTS most common for some range of years, whether or not capitalization counts.
@@ -118,6 +124,14 @@ export function unpackYears(pairs: YearCounts, years: number): number[] {
     counts[pairs[i] ?? 0] = pairs[i + 1] ?? 0;
   }
   return counts;
+}
+
+/**
+ * Compares two games in release order, the order of every list of games: by YYYY-MM-DD date, then
+ * by app. The page merges lists in this order, so it must be the one the indexer wrote them in.
+ */
+export function releaseOrder(aDate: string, aApp: number, bDate: string, bApp: number): number {
+  return aDate < bDate ? -1 : aDate > bDate ? 1 : aApp - bApp;
 }
 
 /** Turns YYYY-MM-DD dates into days since 1970-01-01, each stored as the gap from the one before. */

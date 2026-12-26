@@ -1,9 +1,10 @@
-import { byFrequency, mergeCase, sum } from './counts.ts';
+import { addYears, byFrequency, mergeCase, sum } from './counts.ts';
 import {
   chartPath,
   COMMON_PATH,
   commonPath,
   namesPath,
+  releaseOrder,
   shardOf,
   TOP_REPLACEMENTS,
   topPath,
@@ -157,6 +158,8 @@ class ChartTable {
   private readonly byText: Map<string, { occurrences: YearCounts; repeats: YearCounts }>;
   private readonly byFolded: Map<string, string[]>;
   private readonly foldedRepeats: Map<string, YearCounts>;
+  /** The words of each text, split once, since every wildcard search looks at all of them. */
+  private readonly words = new Map<string, string[]>();
 
   constructor(shard: ChartShard, years: number) {
     this.years = years;
@@ -200,16 +203,67 @@ class ChartTable {
     return [{ ...merged, texts: variants.map((variant) => variant.text), games }];
   }
 
-  /** The n-grams that fit a phrase, in which null stands for any word. */
-  matching(phrase: (string | null)[], caseInsensitive: boolean): Ngram[] {
+  /** How often a text is found in the years from `first` to `last`, and in all years. */
+  private count(text: string, first: number, last: number): { inYears: number; total: number } {
+    const pairs = this.byText.get(text)?.occurrences ?? [];
+    let inYears = 0;
+    let total = 0;
+    for (let i = 0; i < pairs.length; i += 2) {
+      const year = pairs[i] ?? 0;
+      const count = pairs[i + 1] ?? 0;
+      total += count;
+      if (year >= first && year <= last) {
+        inYears += count;
+      }
+    }
+    return { inYears, total };
+  }
+
+  /**
+   * The `limit` n-grams that fit a phrase most often in the years from `first` to `last`, as year
+   * indexes, in which null stands for any word. Ties go to the most common in all years, then to the
+   * first alphabetically, as with byFrequency. They are ranked from the packed counts, and only the
+   * ones kept are unpacked.
+   */
+  top(
+    phrase: (string | null)[],
+    caseInsensitive: boolean,
+    first: number,
+    last: number,
+    limit: number,
+  ): Ngram[] {
     const wanted = phrase.map((word) => (word !== null && caseInsensitive ? fold(word) : word));
     const fits = (text: string): boolean => {
-      const words = text.split(' ');
+      let words = this.words.get(text);
+      if (!words) {
+        words = text.split(' ');
+        this.words.set(text, words);
+      }
       return wanted.every((word, i) => word === null || word === words[i]);
     };
-    return caseInsensitive
-      ? [...this.byFolded.keys()].filter(fits).flatMap((text) => this.merged(text))
-      : [...this.byText.keys()].filter(fits).flatMap((text) => this.exact(text));
+    const groups = caseInsensitive
+      ? [...this.byFolded].filter(([folded]) => fits(folded))
+      : [...this.byText.keys()].filter(fits).map((text): [string, string[]] => [text, [text]]);
+    const ranked = groups.map(([key, texts]) => {
+      const counts = texts.map((text) => ({ text, ...this.count(text, first, last) }));
+      // A merged n-gram is named after its most common capitalization, as in mergeCase.
+      const name = counts.reduce((best, variant) =>
+        variant.total > best.total || (variant.total === best.total && variant.text < best.text)
+          ? variant
+          : best,
+      ).text;
+      return {
+        key,
+        name,
+        inYears: sum(counts.map((variant) => variant.inYears)),
+        total: sum(counts.map((variant) => variant.total)),
+      };
+    });
+    return ranked
+      .filter(({ inYears }) => inYears > 0)
+      .sort((a, b) => b.inYears - a.inYears || b.total - a.total || (a.name < b.name ? -1 : 1))
+      .slice(0, limit)
+      .flatMap(({ key }) => (caseInsensitive ? this.merged(key) : this.exact(key)));
   }
 }
 
@@ -276,13 +330,18 @@ export class Engine {
 
   private async replacements(tokens: (string | null)[], options: QueryOptions): Promise<Ngram[]> {
     const table = await this.phraseChart(tokens);
-    return table
-      .matching(tokens, options.caseInsensitive)
-      .map((ngram) => ({ ngram, count: sum(this.clip(ngram.occurrences, options)) }))
-      .filter(({ count }) => count > 0)
-      .sort((a, b) => b.count - a.count || byFrequency(a.ngram, b.ngram))
-      .slice(0, TOP_REPLACEMENTS)
-      .map(({ ngram }) => ngram);
+    // The same years as clip() keeps.
+    const kept = this.clip(
+      Array.from({ length: this.years }, (_, year) => year),
+      options,
+    );
+    return table.top(
+      tokens,
+      options.caseInsensitive,
+      kept[0] ?? 0,
+      kept.at(-1) ?? -1,
+      TOP_REPLACEMENTS,
+    );
   }
 
   private async inflected(
@@ -304,18 +363,18 @@ export class Engine {
     return found.flat().sort(byFrequency);
   }
 
-  private add(lists: number[][]): number[] {
-    return Array.from({ length: this.years }, (_, year) =>
-      sum(lists.map((list) => list[year] ?? 0)),
-    );
-  }
-
   private sumGroup(type: Group['type'], ngrams: Ngram[]): Group {
     return {
       type,
       ngrams,
-      occurrences: this.add(ngrams.map((ngram) => ngram.occurrences)),
-      games: this.add(ngrams.map((ngram) => ngram.games)),
+      occurrences: addYears(
+        ngrams.map((ngram) => ngram.occurrences),
+        this.years,
+      ),
+      games: addYears(
+        ngrams.map((ngram) => ngram.games),
+        this.years,
+      ),
       gamesExact: ngrams.length <= 1,
     };
   }
@@ -420,7 +479,13 @@ export class Engine {
       label: term,
       term,
       values,
-      games: this.clip(this.add(distinct.map((group) => group.games)), options),
+      games: this.clip(
+        addYears(
+          distinct.map((group) => group.games),
+          this.years,
+        ),
+        options,
+      ),
       gamesExact: distinct.length === 1 && first.gamesExact,
       texts: [...new Set(ngrams.flatMap((ngram) => ngram.texts))],
     };
@@ -562,8 +627,8 @@ export class Engine {
         if (
           !head.done &&
           (next === null ||
-            head.value.releaseDate < next.releaseDate ||
-            (head.value.releaseDate === next.releaseDate && head.value.appId < next.appId))
+            releaseOrder(head.value.releaseDate, head.value.appId, next.releaseDate, next.appId) <
+              0)
         ) {
           next = head.value;
         }
