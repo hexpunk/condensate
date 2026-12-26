@@ -115,6 +115,8 @@ test.each([
   ['scariest', 'scary'],
   ['late', 'latest'],
   ['best', 'good'],
+  ['good', 'goods'],
+  ['goods', 'best'],
 ])('inflects "%s" to "%s"', async (text, form) => {
   expect(await inflect(text)).toContain(form);
 });
@@ -123,6 +125,7 @@ test.each([
   ['hunt', 'hunter'],
   ['hunter', 'hunt'],
   ['forest', 'for'],
+  ['strange', 'stranger'],
 ])('does not inflect "%s" to "%s"', async (text, form) => {
   expect(await inflect(text)).not.toContain(form);
 });

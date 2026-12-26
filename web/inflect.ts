@@ -19,7 +19,7 @@ const IRREGULAR = [
   ['get', 'gets', 'got', 'gotten', 'getting'],
   ['give', 'gives', 'gave', 'given', 'giving'],
   ['go', 'goes', 'went', 'gone', 'going'],
-  ['good', 'better', 'best'],
+  ['good', 'goods', 'better', 'best'],
   ['have', 'has', 'had', 'having'],
   ['hide', 'hides', 'hid', 'hidden', 'hiding'],
   ['keep', 'keeps', 'kept', 'keeping'],
@@ -57,7 +57,7 @@ const ADJECTIVES = new Set(
     greedy green grim happy hard harsh heavy high holy hot huge hungry kind large late lazy little
     lonely long loud low lucky mad mean mighty nasty near new nice noble odd old pale poor pretty
     proud pure quick quiet rare rich sad safe scary sharp short sick silly simple slow small smart
-    soft spooky steep strange strong stupid sunny sweet tall thick thin tiny tough true ugly
+    soft spooky steep strong stupid sunny sweet tall thick thin tiny tough true ugly
     unlucky warm weak weird wet white wide wild wise young
   `
     .trim()
