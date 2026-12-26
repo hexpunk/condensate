@@ -17,9 +17,21 @@ export type Expr =
 
 export class QueryError extends Error {}
 
+/**
+ * A piece of the text of a phrase: words, a marker, or a word that looks like a marker but isn't one,
+ * which is an error when the phrase is read. An _INF holds the word before it, which it inflects.
+ */
+type Part =
+  | { kind: 'words'; value: string }
+  | { kind: 'edge'; value: string }
+  | { kind: 'inflection'; word: string }
+  | { kind: 'invalid'; message: string };
+
 interface Lexeme {
   kind: 'op' | 'wildcard' | 'text' | 'literal';
   value: string;
+  /** What text and literals hold, as readParts() reads it. Operators and wildcards hold none. */
+  parts: Part[];
   /** Where it is in the term, brackets included. */
   start: number;
   end: number;
@@ -47,10 +59,11 @@ const UNSPACED_OPERATOR = /^[-+/]|[-+/]$/;
 /** Operators that can be text, as in C++ or [Cats/], though no word contains them. */
 const OPERATOR_SYMBOLS = /[+/*()]/g;
 const EDGES = /_START_|_END_/gi;
-const INFLECTION = /_INF(?![\p{L}\p{M}\p{N}])/giu;
+const INFLECTION = /_INF(?![\p{L}\p{M}\p{N}])/iu;
 const POS_TAG = /(^|[^_])_(NOUN|PROPN|VERB|ADJ|ADV|PRON|DET|ADP|NUM|CONJ|PRT|ROOT)_?$/;
 /** _START_ or _END_ missing an underscore, as in "_START The" or "Cat_END". */
 const BROKEN_EDGE = /(^|[^_])_(START|END)$|^(START|END)_$/i;
+const ONE_INFLECTION = 'only one _INF is allowed per phrase';
 const DIGIT = /^\p{N}$/u;
 
 /**
@@ -90,22 +103,60 @@ export function splitQuery(content: string): string[] {
   ];
 }
 
+/** Explains a word that looks like a marker but isn't one, or returns null. */
+function unknownMarker(word: string): string | null {
+  if (BROKEN_EDGE.test(word)) {
+    return '_START_ and _END_ need an underscore on each side';
+  }
+  return POS_TAG.test(word) ? 'part-of-speech tags are not supported' : null;
+}
+
+/**
+ * Reads the markers in a word, or in the text of [brackets], where lex() has spaced out _START_ and
+ * _END_. Each word is read alone. Spaces are kept as words with no tokens, so that the text can be
+ * pieced back together as typed.
+ */
+function readParts(text: string): Part[] {
+  return text.split(/(\s+)/).flatMap((word): Part[] => {
+    if (isEdge(word)) {
+      return [{ kind: 'edge', value: word }];
+    }
+    const message = unknownMarker(word);
+    if (message !== null) {
+      return [{ kind: 'invalid', message }];
+    }
+    const [before = '', after, ...more] = word.split(INFLECTION);
+    if (after === undefined) {
+      return [{ kind: 'words', value: word }];
+    }
+    // Two in one word are reported before either is checked.
+    if (more.length > 0) {
+      return [{ kind: 'invalid', message: ONE_INFLECTION }];
+    }
+    return [
+      { kind: 'inflection', word: before },
+      { kind: 'words', value: after },
+    ];
+  });
+}
+
 /** Splits a term into lexemes. Positions are in the returned text, where edges are spaced out. */
 function lex(term: string): { text: string; lexemes: Lexeme[] } {
-  // The space beside _START_ and _END_ is optional, and so is their capitalization.
+  // The space beside _START_ and _END_ is optional, and so is their capitalization. Spacing them out
+  // first makes an operator or smiley beside one work as it does beside a typed space.
   const text = term.replace(EDGES, (edge) => ` ${edge.toUpperCase()} `);
   const lexemes: Lexeme[] = [];
   for (const match of text.matchAll(SYNTAX)) {
     const [whole, smiley, literal = smiley, op, wildcard, word, bracket] = match;
     const place = { start: match.index, end: match.index + whole.length };
     if (literal !== undefined) {
-      lexemes.push({ kind: 'literal', value: literal, ...place });
+      lexemes.push({ kind: 'literal', value: literal, parts: readParts(literal), ...place });
     } else if (op !== undefined) {
-      lexemes.push({ kind: 'op', value: op, ...place });
+      lexemes.push({ kind: 'op', value: op, parts: [], ...place });
     } else if (wildcard !== undefined) {
-      lexemes.push({ kind: 'wildcard', value: wildcard, ...place });
+      lexemes.push({ kind: 'wildcard', value: wildcard, parts: [], ...place });
     } else if (word !== undefined) {
-      lexemes.push({ kind: 'text', value: word, ...place });
+      lexemes.push({ kind: 'text', value: word, parts: readParts(word), ...place });
     } else if (bracket === '[') {
       throw new QueryError('a [ is not closed');
     } else if (bracket === ']') {
@@ -148,6 +199,17 @@ function checkPhrase(tokens: (string | null)[]): void {
   if (length > MAX_N) {
     throw new QueryError('only phrases of one or two words are indexed');
   }
+}
+
+/** Writes a part as it was typed, without its marker. */
+function spell(part: Part): string {
+  if (part.kind === 'words') {
+    return part.value;
+  }
+  if (part.kind === 'inflection') {
+    return part.word;
+  }
+  return part.kind === 'edge' ? ' ' : '';
 }
 
 class Parser {
@@ -237,43 +299,35 @@ class Parser {
     };
 
     // Text in brackets works like any other text, except that it has no operators.
-    const addPiece = (piece: string): void => {
-      if (isEdge(piece)) {
-        tokens.push(piece);
-        return;
+    const addPart = (part: Part): void => {
+      if (part.kind === 'invalid') {
+        throw new QueryError(part.message);
       }
-      if (BROKEN_EDGE.test(piece)) {
-        throw new QueryError('_START_ and _END_ need an underscore on each side');
+      if (part.kind === 'edge') {
+        tokens.push(part.value);
+      } else if (part.kind === 'words') {
+        addWords(part.value);
+      } else {
+        // A second _INF is reported before the word it follows is read.
+        if (inflect !== null) {
+          throw new QueryError(ONE_INFLECTION);
+        }
+        addWords(part.word);
+        if (tokens.length === 0 || isEdge(tokens.at(-1) ?? null)) {
+          throw new QueryError('_INF goes right after a word');
+        }
+        inflect = tokens.length - 1;
       }
-      if (POS_TAG.test(piece)) {
-        throw new QueryError('part-of-speech tags are not supported');
-      }
-      const markers = [...piece.matchAll(INFLECTION)];
-      const [marker] = markers;
-      if (markers.length > 1 || (marker !== undefined && inflect !== null)) {
-        throw new QueryError('only one _INF is allowed per phrase');
-      }
-      if (marker === undefined) {
-        addWords(piece);
-        return;
-      }
-      addWords(piece.slice(0, marker.index));
-      if (tokens.length === 0 || isEdge(tokens.at(-1) ?? null)) {
-        throw new QueryError('_INF goes right after a word');
-      }
-      inflect = tokens.length - 1;
-      addWords(piece.slice(marker.index + marker[0].length));
     };
 
     for (;;) {
       const lexeme = this.lexemes[this.position];
-      if (lexeme?.kind === 'literal') {
-        for (const piece of lexeme.value.split(/\s+/).filter((part) => part !== '')) {
-          addPiece(piece);
-        }
-      } else if (lexeme?.kind === 'text' && !/^[-+/]$/.test(lexeme.value)) {
-        // An operator alone that touches a parenthesis is text, and isn't part of the phrase.
-        addPiece(lexeme.value);
+      // An operator alone that touches a parenthesis is text, and isn't part of the phrase.
+      if (
+        lexeme?.kind === 'literal' ||
+        (lexeme?.kind === 'text' && !/^[-+/]$/.test(lexeme.value))
+      ) {
+        lexeme.parts.forEach(addPart);
       } else if (lexeme?.kind === 'wildcard') {
         tokens.push(null);
       } else if (
@@ -353,11 +407,9 @@ class Parser {
         typed += this.text.slice(end, lexeme.start);
       }
       end = lexeme.end;
-      // A wildcard stands for a word.
+      // A wildcard stands for a word, and a marker for nothing.
       typed +=
-        lexeme.kind === 'op' || lexeme.kind === 'wildcard'
-          ? 'x'
-          : lexeme.value.replace(EDGES, ' ').replace(INFLECTION, '');
+        lexeme.kind === 'op' || lexeme.kind === 'wildcard' ? 'x' : lexeme.parts.map(spell).join('');
     }
     if (tokenizePhrases(typed).length > 1) {
       const divide = typed.includes('/') ? '. To divide, put a space on each side of /' : '';
