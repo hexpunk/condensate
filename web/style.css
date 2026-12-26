@@ -47,9 +47,6 @@ body {
   margin: 24px auto;
   max-width: 1200px;
   padding: 0 16px 16px;
-  border: 1px solid;
-  border-color: var(--bevel-out);
-  background: var(--surface);
 }
 
 header {
@@ -118,12 +115,30 @@ select {
   font-size: 16px;
 }
 
+body,
+button,
+.help dl,
+.tooltip {
+  border: 1px solid;
+  border-color: var(--bevel-out);
+  background: var(--surface);
+}
+
 input,
-select {
+select,
+#notices p,
+#chart,
+.swatch,
+.games,
+.table-scroll {
   border: 1px solid;
   border-color: var(--bevel-in);
-  border-radius: 0;
   background: var(--well);
+}
+
+input,
+select {
+  border-radius: 0;
 }
 
 input::placeholder {
@@ -153,10 +168,7 @@ input[type='checkbox']:checked::before {
 
 button {
   padding: 3px 10px;
-  border: 1px solid;
-  border-color: var(--bevel-out);
   border-radius: 0;
-  background: var(--surface);
   cursor: pointer;
 }
 
@@ -240,9 +252,6 @@ summary {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 6px 18px;
-  border: 1px solid;
-  border-color: var(--bevel-out);
-  background: var(--surface);
   box-shadow: 2px 2px 6px rgb(0 0 0 / 0.5);
 }
 
@@ -259,9 +268,6 @@ summary {
 #notices p {
   margin: 0 0 8px;
   padding: 7px 10px;
-  border: 1px solid;
-  border-color: var(--bevel-in);
-  background: var(--well);
 }
 
 #results.loading {
@@ -270,8 +276,6 @@ summary {
 
 #chart {
   position: relative;
-  border: 1px solid;
-  border-color: var(--bevel-in);
   background: var(--plot);
 }
 
@@ -331,9 +335,6 @@ summary {
   min-width: 150px;
   max-width: 330px;
   padding: 8px 12px;
-  border: 1px solid;
-  border-color: var(--bevel-out);
-  background: var(--surface);
   box-shadow: 2px 2px 6px rgb(0 0 0 / 0.5);
   font-size: 12px;
   pointer-events: none;
@@ -368,8 +369,6 @@ summary {
   height: 4px;
   padding: 4px 3px;
   flex: none;
-  border: 1px solid;
-  border-color: var(--bevel-in);
   background: var(--plot);
 }
 
@@ -419,9 +418,6 @@ summary {
 .games {
   margin: 10px 0 4px;
   padding: 4px 12px 10px;
-  border: 1px solid;
-  border-color: var(--bevel-in);
-  background: var(--well);
 }
 
 .games ol {
@@ -460,9 +456,6 @@ summary {
   overflow: auto;
   max-height: 480px;
   margin-top: 8px;
-  border: 1px solid;
-  border-color: var(--bevel-in);
-  background: var(--well);
 }
 
 table {

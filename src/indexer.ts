@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { addYears, byFrequency, mergeCase, sum } from '../web/counts.ts';
 import {
   chartPath,
   COMMON_PATH,
@@ -24,7 +25,6 @@ import type {
   YearCounts,
 } from '../web/index-format.ts';
 import {
-  edgesOf,
   fold,
   hasUnspacedScript,
   isEdge,
@@ -32,6 +32,7 @@ import {
   ngramsOf,
   START,
   tokenizePhrases,
+  wordsOf,
 } from '../web/tokenize.ts';
 import { INDEX_DIR, RAW_PATH } from './paths.ts';
 import { releaseDate } from './steam.ts';
@@ -54,20 +55,20 @@ interface Ngram {
   /** Per year. */
   occurrences: number[];
   /** Positions in release order. */
-  games: Set<number>;
+  games: number[];
 }
 
 /** Finds the n-grams that make the top ten for at least one range of years. */
-function topNgrams<T extends { occurrences: number[] }>(ngrams: T[], years: number): T[] {
-  // Most common first. The sort keeps equal n-grams in alphabetical order, so whichever is met
-  // first wins a tie, exactly as when the page ranks them.
-  const ranked = ngrams
-    .map((ngram) => {
-      let total = 0;
-      const running = [0, ...ngram.occurrences.map((count) => (total += count))];
-      return { ngram, running, total };
-    })
-    .sort((a, b) => b.total - a.total);
+function topNgrams<T extends { text: string; occurrences: number[] }>(
+  ngrams: T[],
+  years: number,
+): T[] {
+  // Whichever is met first wins a tie, as when the page ranks them.
+  const ranked = ngrams.toSorted(byFrequency).map((ngram) => {
+    let total = 0;
+    const running = [0, ...ngram.occurrences.map((count) => (total += count))];
+    return { ngram, running, total };
+  });
   const found = new Set<T>();
   for (let from = 0; from < years; from++) {
     for (let to = from + 1; to <= years; to++) {
@@ -92,21 +93,6 @@ function topNgrams<T extends { occurrences: number[] }>(ngrams: T[], years: numb
   return ngrams.filter((ngram) => found.has(ngram));
 }
 
-/** Counts all capitalizations of an n-gram as one, in alphabetical order of the most common. */
-function mergeCase(ngrams: Ngram[]) {
-  const total = (ngram: Ngram): number => ngram.occurrences.reduce((sum, count) => sum + count, 0);
-  return [...Map.groupBy(ngrams, (ngram) => fold(ngram.text)).values()]
-    .map((variants) => ({
-      text: variants.reduce((best, ngram) => (total(ngram) > total(best) ? ngram : best)).text,
-      occurrences: variants.reduce(
-        (sums, ngram) => sums.map((sum, year) => sum + (ngram.occurrences[year] ?? 0)),
-        variants[0]?.occurrences.map(() => 0) ?? [],
-      ),
-      variants,
-    }))
-    .sort((a, b) => (a.text < b.text ? -1 : 1));
-}
-
 /** Lists the games that have a name and were out as of `now`, in release order. */
 function releasedGames(source: SteamGame[], now: number): Omit<Game, 'year'>[] {
   return source
@@ -127,7 +113,7 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     throw new Error('None of the games in the raw data are released.');
   }
   const games: Game[] = released.map((game) => ({ ...game, year: yearIn(game.date) - firstYear }));
-  const noCounts = (): number[] => Array.from({ length: years }, () => 0);
+  const noCounts = (): number[] => new Array<number>(years).fill(0);
   const add = (counts: number[], year: number, amount: number): void => {
     counts[year] = (counts[year] ?? 0) + amount;
   };
@@ -136,14 +122,16 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   const totals = Array.from({ length: MAX_N + 1 }, noCounts);
   for (const [position, { name, year }] of games.entries()) {
     const phrases = tokenizePhrases(name);
-    for (const tokens of [...ngramsOf(phrases), ...edgesOf(phrases)]) {
+    for (const tokens of ngramsOf(phrases)) {
       const text = tokens.join(' ');
       let ngram = ngrams.get(text);
       if (!ngram) {
-        ngram = { text, tokens, occurrences: noCounts(), games: new Set() };
+        ngram = { text, tokens, occurrences: noCounts(), games: [] };
         ngrams.set(text, ngram);
       }
-      ngram.games.add(position);
+      if (ngram.games.at(-1) !== position) {
+        ngram.games.push(position);
+      }
       add(ngram.occurrences, year, 1);
       if (!tokens.some(isEdge)) {
         add(totals[totalOf(tokens)] ?? [], year, 1);
@@ -157,21 +145,15 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
 
   const byFolded = Map.groupBy(sorted, (ngram) => fold(ngram.text));
   const allGames = (group: Ngram[]): number[] =>
-    [...new Set(group.flatMap((ngram) => [...ngram.games]))].sort((a, b) => a - b);
+    group.length === 1
+      ? (group[0]?.games ?? [])
+      : [...new Set(group.flatMap((ngram) => ngram.games))].sort((a, b) => a - b);
   /** Occurrences beyond the first in each game, counting the whole group as one n-gram. */
   const repeatsOf = (group: Ngram[]): YearCounts => {
     const positions = allGames(group);
-    const total = group
-      .flatMap((ngram) => ngram.occurrences)
-      .reduce((sum, count) => sum + count, 0);
-    if (total === positions.length) {
+    const repeats = addYears(group.map((ngram) => ngram.occurrences));
+    if (sum(repeats) === positions.length) {
       return [];
-    }
-    const repeats = noCounts();
-    for (const { occurrences } of group) {
-      for (const [year, count] of occurrences.entries()) {
-        add(repeats, year, count);
-      }
     }
     for (const position of positions) {
       add(repeats, games[position]?.year ?? 0, -1);
@@ -213,6 +195,9 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   };
 
   const files = new Map<string, IndexFile>();
+  const byCase = (list: Ngram[]): Ngram[][] => [
+    ...Map.groupBy(list, (ngram) => fold(ngram.text)).values(),
+  ];
 
   // Even empty files are written, so that searching for an unknown word doesn't fail.
   const shards = new Map<string, Ngram[]>();
@@ -225,8 +210,8 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   }
   // An n-gram goes under each of its words, so that a wildcard in any position needs one file.
   for (const ngram of sorted) {
-    const words = ngram.tokens.filter((token) => !isEdge(token));
-    for (const shard of new Set(words.map((word) => shardOf(fold(word))))) {
+    const words = wordsOf(ngram.tokens);
+    for (const shard of new Set(words.map(shardOf))) {
       shards.get(chartPath(ngram.tokens, shard))?.push(ngram);
     }
   }
@@ -237,7 +222,7 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   for (const [path, list] of Map.groupBy(sorted, (ngram) => topPath(ngram.tokens))) {
     const top = new Set([
       ...topNgrams(list, years),
-      ...topNgrams(mergeCase(list), years).flatMap((merged) => merged.variants),
+      ...topNgrams(byCase(list).map(mergeCase), years).flatMap((merged) => merged.variants),
     ]);
     files.set(path, chartShard(list.filter((ngram) => top.has(ngram))));
   }

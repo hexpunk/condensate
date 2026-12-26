@@ -58,7 +58,16 @@ function lex(term: string): Lexeme[] {
   return lexemes;
 }
 
-function checkLength(length: number): void {
+/** Checks that _START_ and _END_ are in the right place and that the number of words is indexed. */
+function checkPhrase(tokens: (string | null)[]): void {
+  const edges = tokens.filter(isEdge).length;
+  if (edges > 1) {
+    throw new QueryError('only one _START_ or _END_ is allowed per phrase');
+  }
+  if (edges === 1 && tokens[0] !== START && tokens.at(-1) !== END) {
+    throw new QueryError('_START_ goes before the words, and _END_ after them');
+  }
+  const length = tokens.length - edges;
   if (length === 0) {
     throw new QueryError('there is no word to search for');
   }
@@ -163,14 +172,7 @@ class Parser {
       }
       this.position++;
     }
-    const edges = tokens.filter(isEdge).length;
-    if (edges > 1) {
-      throw new QueryError('only one _START_ or _END_ is allowed per phrase');
-    }
-    if (edges === 1 && tokens[0] !== START && tokens.at(-1) !== END) {
-      throw new QueryError('_START_ goes before the words, and _END_ after them');
-    }
-    checkLength(tokens.length - edges);
+    checkPhrase(tokens);
     const words = tokens.filter((token) => token !== null);
     if (words.length === tokens.length) {
       return { type: 'ngram', tokens: words, inflect };
@@ -194,10 +196,7 @@ export function parseTerm(term: string): Expr {
     // Like Google, guess whether symbols are operators. "C++" has them attached and doesn't
     // parse as arithmetic, so search the text instead.
     if (error instanceof QueryError && /[+/]/.test(term) && !/[()[\]*_]|\s[+/]|[+/]\s/.test(term)) {
-      const tokens = tokenize(term);
-      if (tokens.length >= 1 && tokens.length <= MAX_N) {
-        return { type: 'ngram', tokens, inflect: null };
-      }
+      return new Parser([{ kind: 'literal', value: term }]).phrase();
     }
     throw error;
   }

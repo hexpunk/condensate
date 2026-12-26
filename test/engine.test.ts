@@ -47,10 +47,13 @@ const options: QueryOptions = {
   smoothing: 0,
   caseInsensitive: false,
 };
-const find = (content: string, extra: Partial<QueryOptions> = {}) =>
-  engine.search(content, { ...options, ...extra });
-const first = async (content: string, extra: Partial<QueryOptions> = {}) =>
-  (await find(content, extra)).series[0];
+const find = (content: string, extra: Partial<QueryOptions> = {}, from = engine) =>
+  from.search(content, { ...options, ...extra });
+const first = async (content: string, extra: Partial<QueryOptions> = {}, from = engine) =>
+  (await find(content, extra, from)).series[0];
+/** The labels of the lines a search splits into. */
+const labels = async (...search: Parameters<typeof first>) =>
+  (await first(...search))?.children.map((child) => child.label);
 
 async function appIds(
   from: Engine,
@@ -88,13 +91,10 @@ test('sums case variants', async () => {
 
 test('counts a game with two capitalizations once', async () => {
   const { engine: mixed } = build([[1, 'Cat CAT cat', '2020-01-02']]);
-  const result = await mixed.search('cat', { ...options, yearEnd: 2020, caseInsensitive: true });
-  expect(result.series[0]?.games).toStrictEqual([1]);
+  expect((await first('cat', { caseInsensitive: true }, mixed))?.games).toStrictEqual([1]);
 });
 
 test('ranks wildcards within the chosen years', async () => {
-  const labels = async (content: string, extra: Partial<QueryOptions> = {}) =>
-    (await first(content, extra))?.children.map((child) => child.label);
   expect(await labels('* Simulator')).toStrictEqual(['Farm Simulator', 'Goat Simulator']);
   expect(await labels('* Simulator', { yearEnd: 2020 })).toStrictEqual(['Goat Simulator']);
   expect(await labels('*', { yearStart: 2022 })).toStrictEqual(['Farm', 'Goat']);
@@ -114,19 +114,17 @@ test('merges capitalizations in case-insensitive wildcards', async () => {
     [3, 'GOAT SIMULATOR goat simulator', '2020-01-04'],
     [4, 'Farm simulator', '2020-01-05'],
   ]);
-  const search = async (content: string, caseInsensitive: boolean) =>
-    (await mixed.search(content, { ...options, yearEnd: 2020, caseInsensitive })).series[0]
-      ?.children;
-  expect((await search('* simulator', false))?.map((child) => child.label)).toStrictEqual([
+  expect(await labels('* simulator', {}, mixed)).toStrictEqual([
     'Farm simulator',
     'goat simulator',
   ]);
-  const [goat, farm] = (await search('* simulator', true)) ?? [];
+  const [goat, farm] =
+    (await first('* simulator', { caseInsensitive: true }, mixed))?.children ?? [];
   expect(goat?.label).toBe('Goat Simulator');
   expect(goat?.games).toStrictEqual([3]);
   expect(await appIds(mixed, goat?.texts ?? [], 2020, 2020)).toStrictEqual([1, 2, 3]);
   expect(farm?.label).toBe('Farm simulator');
-  expect((await search('*', true))?.map((child) => child.label)).toStrictEqual([
+  expect(await labels('*', { caseInsensitive: true }, mixed)).toStrictEqual([
     'Simulator',
     'Goat',
     'Farm',
@@ -141,7 +139,7 @@ test('ignores case in every kind of search', async () => {
     [4, 'Dog', '2020-01-05'],
   ]);
   const games = async (content: string, caseInsensitive: boolean) =>
-    (await mixed.search(content, { ...options, yearEnd: 2020, caseInsensitive })).series[0]?.games;
+    (await first(content, { caseInsensitive }, mixed))?.games;
   expect(await games('goat', false)).toStrictEqual([1]);
   for (const [content, count] of [
     ['goat', 2],
@@ -164,12 +162,8 @@ test('ignores case in every kind of search', async () => {
       content,
     ).toStrictEqual([count]);
   }
-  const inflected = await mixed.search('goat_INF', {
-    ...options,
-    yearEnd: 2020,
-    caseInsensitive: true,
-  });
-  expect(inflected.series[0]?.children.map((child) => child.texts)).toStrictEqual([
+  const inflected = await first('goat_INF', { caseInsensitive: true }, mixed);
+  expect(inflected?.children.map((child) => child.texts)).toStrictEqual([
     ['GOATS', 'goats'],
     ['Goat', 'goat'],
   ]);
@@ -179,20 +173,14 @@ test('searches the start and end of names, as a share of names', async () => {
   expect((await first('_START_ Goat'))?.values).toStrictEqual([1 / 2, 0, 1]);
   expect((await first('Simulator _END_'))?.values).toStrictEqual([1 / 2, 1, 0]);
   expect(await first('Goat _END_')).toBeUndefined();
-  const starts = await first('_START_ *', { caseInsensitive: true });
-  expect(starts?.children.map((child) => child.label)).toStrictEqual([
+  expect(await labels('_START_ *', { caseInsensitive: true })).toStrictEqual([
     '_START_ Goat',
     '_START_ Farm',
   ]);
-  const ends = await first('* _END_');
-  expect(ends?.children.map((child) => child.label)).toStrictEqual([
-    'Simulator _END_',
-    'Farm _END_',
-    'GOAT _END_',
-  ]);
+  expect(await labels('* _END_')).toStrictEqual(['Simulator _END_', 'Farm _END_', 'GOAT _END_']);
   expect(await appIds(engine, ['Farm _END_', '_START_ Farm'], 2020, 2022)).toStrictEqual([3, 4]);
   expect((await first('_START_ Goat Farm'))?.values).toStrictEqual([0, 0, 1]);
-  expect((await first('_START_ * Simulator'))?.children.map((child) => child.label)).toStrictEqual([
+  expect(await labels('_START_ * Simulator')).toStrictEqual([
     '_START_ Farm Simulator',
     '_START_ Goat Simulator',
   ]);

@@ -14,7 +14,7 @@
  * Years are counted from Manifest.firstYear. "Folded" means lower-cased.
  */
 
-import { END, isEdge, MAX_N, START } from './tokenize.ts';
+import { END, fold, isEdge, MAX_N, START } from './tokenize.ts';
 
 const SHARDS = 1024;
 const MS_PER_DAY = 86_400_000;
@@ -61,10 +61,10 @@ export const SHARD_NAMES = Array.from({ length: SHARDS }, (_, i) =>
   i.toString(16).padStart(3, '0'),
 );
 
-/** The shard a folded word belongs to. */
+/** The shard a word belongs to, whatever its capitalization. */
 export function shardOf(word: string): string {
   let hash = 2166136261;
-  for (const char of word) {
+  for (const char of fold(word)) {
     hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16777619);
   }
   return SHARD_NAMES[(hash >>> 0) % SHARDS] ?? '';
@@ -113,7 +113,7 @@ export function packYears(counts: number[]): YearCounts {
 }
 
 export function unpackYears(pairs: YearCounts, years: number): number[] {
-  const counts = Array.from({ length: years }, () => 0);
+  const counts = new Array<number>(years).fill(0);
   for (let i = 0; i < pairs.length; i += 2) {
     counts[pairs[i] ?? 0] = pairs[i + 1] ?? 0;
   }

@@ -1,3 +1,4 @@
+import { byFrequency, mergeCase, sum } from './counts.ts';
 import {
   chartPath,
   COMMON_PATH,
@@ -14,7 +15,7 @@ import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './
 import { inflections } from './inflect.ts';
 import { parseTerm, QueryError, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
-import { edgesOf, fold, isEdge, ngramsOf, tokenizePhrases } from './tokenize.ts';
+import { fold, isEdge, ngramsOf, tokenizePhrases, wordsOf } from './tokenize.ts';
 
 const MAX_TERMS = 12;
 export const MAX_SMOOTHING = 50;
@@ -106,14 +107,6 @@ export function smooth(values: (number | null)[], smoothing: number): (number | 
   });
 }
 
-export function sum(values: number[]): number {
-  return values.reduce((total, value) => total + value, 0);
-}
-
-function byFrequency(a: Ngram, b: Ngram): number {
-  return sum(b.occurrences) - sum(a.occurrences) || (a.text < b.text ? -1 : 1);
-}
-
 /** Explains why a search found nothing. */
 function notFound(term: string, options: QueryOptions): string {
   const suffix =
@@ -127,14 +120,12 @@ function notFound(term: string, options: QueryOptions): string {
   // Unlike other searches, wildcards only look at the chosen years.
   const { yearStart, yearEnd } = options;
   const years = yearStart === yearEnd ? String(yearStart) : `${yearStart}–${yearEnd}`;
-  const [first, second] = expr.tokens;
-  if (expr.tokens.length === 2 && first && !isEdge(first)) {
-    return `No game name from ${years} has a word right after “${first}”${suffix}.`;
-  }
-  if (expr.tokens.length === 2 && second && !isEdge(second)) {
-    return `No game name from ${years} has a word right before “${second}”${suffix}.`;
-  }
-  return `No game name from ${years} matches “${term}”${suffix}.`;
+  const word = expr.tokens.find((token) => token !== null && !isEdge(token));
+  const problem =
+    word && expr.tokens.length === 2
+      ? `has a word right ${word === expr.tokens[0] ? 'after' : 'before'} “${word}”`
+      : `matches “${term}”`;
+  return `No game name from ${years} ${problem}${suffix}.`;
 }
 
 /** Unpacks chart data as it is looked up. */
@@ -177,18 +168,13 @@ class ChartTable {
 
   /** Every capitalization counted as one n-gram, named after the most common. */
   merged(text: string): Ngram[] {
-    const variants = this.variants(text);
-    const first = variants[0];
-    if (!first) {
+    const { variants, ...merged } = mergeCase(this.variants(text));
+    if (variants.length === 0) {
       return [];
     }
-    const occurrences = first.occurrences.map((_, year) =>
-      sum(variants.map((variant) => variant.occurrences[year] ?? 0)),
-    );
-    const games = this.withoutRepeats(occurrences, this.foldedRepeats.get(fold(text)) ?? []);
-    return [
-      { text: first.text, texts: variants.map((variant) => variant.text), occurrences, games },
-    ];
+    const repeats = this.foldedRepeats.get(fold(text)) ?? [];
+    const games = this.withoutRepeats(merged.occurrences, repeats);
+    return [{ ...merged, texts: variants.map((variant) => variant.text), games }];
   }
 
   /** The n-grams that fit a phrase, in which null stands for any word. */
@@ -249,10 +235,10 @@ export class Engine {
   }
 
   /** The word of a phrase that is in the fewest games, whose files are the smallest. */
-  private async rarestWord(tokens: string[]): Promise<string> {
-    const words = tokens.filter((token) => !isEdge(token));
-    if (words.length === 1) {
-      return words[0] ?? '';
+  private async rarestWord(tokens: (string | null)[]): Promise<string | undefined> {
+    const words = wordsOf(tokens);
+    if (words.length <= 1) {
+      return words[0];
     }
     const common = await this.common();
     const games = (word: string): number => common.get(fold(word))?.games ?? 0;
@@ -260,15 +246,13 @@ export class Engine {
   }
 
   /** Loads the table holding a phrase, from the smaller of its words' files. */
-  private async phraseChart(tokens: string[]): Promise<ChartTable> {
-    return this.chart(chartPath(tokens, shardOf(fold(await this.rarestWord(tokens)))));
+  private async phraseChart(tokens: (string | null)[]): Promise<ChartTable> {
+    const word = await this.rarestWord(tokens);
+    return this.chart(word === undefined ? topPath(tokens) : chartPath(tokens, shardOf(word)));
   }
 
   private async replacements(tokens: (string | null)[], options: QueryOptions): Promise<Ngram[]> {
-    const word = tokens.find((token) => token !== null && !isEdge(token));
-    const path =
-      typeof word === 'string' ? chartPath(tokens, shardOf(fold(word))) : topPath(tokens);
-    const table = await this.chart(path);
+    const table = await this.phraseChart(tokens);
     return table
       .matching(tokens, options.caseInsensitive)
       .map((ngram) => ({ ngram, count: sum(this.clip(ngram.occurrences, options)) }))
@@ -501,7 +485,7 @@ export class Engine {
           continue;
         }
         const words = phrases ?? tokenizePhrases(game.name);
-        if ([...ngramsOf(words), ...edgesOf(words)].some((tokens) => texts.has(tokens.join(' ')))) {
+        if (ngramsOf(words).some((tokens) => texts.has(tokens.join(' ')))) {
           yield game;
         }
       }
@@ -517,7 +501,7 @@ export class Engine {
     const wanted = new Set(years);
     const byWord = new Map<string, Set<string>>();
     for (const text of texts) {
-      const word = fold(await this.rarestWord(text.split(' ')));
+      const word = fold((await this.rarestWord(text.split(' '))) ?? '');
       byWord.set(word, (byWord.get(word) ?? new Set()).add(text));
     }
     const sources = [...byWord].map(([word, group]) =>

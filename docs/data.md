@@ -46,12 +46,11 @@ date, it had passed when the latest crawl started, and the game isn't marked as 
   For a game that left early access, that is the full release. For an older game that came to Steam
   late, it is the date it arrived on Steam. The raw data also keeps `original_release_date` and
   `original_steam_release_date`, should we want to use them.
-- **Tokens** keep their capitalization. Trademark signs are dropped. Contractions, possessives,
-  numbers, times and acronyms stay whole (`Assassin's`, `40,000`, `3:33`, `S.T.A.L.K.E.R`). So
-  do words starting with "Re:" or "Re;" and no space (`Re:Legend`). Smileys
-  standing alone are words (`:)`, `<3`). Hyphenated words are split. `&` is a
-  word, and other punctuation is ignored. Chinese, Japanese and Thai text is split into words with
-  `Intl.Segmenter`. The rules are in `web/tokenize.ts`.
+- **Tokens** keep their capitalization. Trademark signs are dropped. Contractions, possessives, numbers,
+  times and acronyms stay whole (`Assassin's`, `40,000`, `3:33`, `S.T.A.L.K.E.R`). So do words starting
+  with "Re:" or "Re;" and no space (`Re:Legend`). Smileys standing alone are words (`:)`, `<3`).
+  Hyphenated words are split. `&` is a word, and other punctuation is ignored. Chinese, Japanese and
+  Thai text is split into words with `Intl.Segmenter`. The rules are in `web/tokenize.ts`.
 - **2-grams** don't cross brackets, slashes or spaced dashes, so "Anna - Extended Edition" has no "Anna
   Extended". They do cross colons and commas, so "Warhammer 40,000: Rogue Trader" has "40,000 Rogue".
 - **The start and end** of each name are stored as n-grams of its first and last words, such as `_START_ Half`
@@ -60,18 +59,17 @@ date, it had passed when the latest crawl started, and the game isn't marked as 
 ### Files
 
 The index is split so that a visitor downloads only what a search needs. The formats are defined in
-`web/index-format.ts`. Sizes are gzipped, from December 2026. Brotli makes
-them 10 to 20% smaller.
+`web/index-format.ts`. Sizes are gzipped, from December 2026. Brotli makes them 10 to 20% smaller.
 
 | Files | Contents | Loaded | Size |
 |---|---|---|---|
 | `manifest.json` | Yearly totals and the number of games | Built into `index.html` | Under 1 KB |
 | `common.json` | The list of common words | With the first two-word search or game list | 2 KB |
-| `top/` (6 files) | Yearly counts for the most common n-grams, and those at the start and end of names | When searching for only wildcards, like `*` or `_START_ *` | 3 KB each |
+| `top/` (6 files) | Yearly counts for the most common n-grams, and those at the start and end of names | When searching for only wildcards, like `*` or `_START_ *` | 4 KB each |
 | `chart/1/` (1,024 files) | Yearly counts for every 1-gram | When searching for one word | 1 KB typical |
-| `chart/2/` (1,024 files) | Yearly counts for every 2-gram | When searching for two words | 2 KB typical, 60 KB at most |
+| `chart/2/` (1,024 files) | Yearly counts for every 2-gram | When searching for two words | 2 KB typical, 69 KB at most |
 | `chart/edge-1/` (1,024 files) | Yearly counts for every first and last word | When searching for one word with `_START_` or `_END_` | 1 KB typical |
-| `chart/edge-2/` (1,024 files) | Yearly counts for every first and last 2-gram | When searching for two words with `_START_` or `_END_` | 2 KB typical, 53 KB at most |
+| `chart/edge-2/` (1,024 files) | Yearly counts for every first and last 2-gram | When searching for two words with `_START_` or `_END_` | 2 KB typical, 58 KB at most |
 | `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical, 14 KB at most |
 | `common/` (about 890 files) | Games containing each common word | When a list is opened | 4 KB typical, 13 KB at most |
 
@@ -89,8 +87,8 @@ them 10 to 20% smaller.
 
 ### Why not 3-grams?
 
-They rarely repeat. In December 2026, 93% of the 101,340 distinct 3-grams were in a single game, and only 229
-were in ten or more, against 1,500 of the 2-grams. Most of those are templates ("Curse of the") or one
+They rarely repeat. In December 2026, 94% of the 129,668 distinct 3-grams were in a single game, and only 253
+were in ten or more, against 1,536 of the 2-grams. Most of those are templates ("Curse of the") or one
 series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts`, reword the messages
 that say "one or two words", then run `npm run index`. Leaving out those found in only one game would keep the
 files small.

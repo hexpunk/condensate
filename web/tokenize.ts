@@ -13,7 +13,8 @@ export const SMILEY = /(?<!\S)(?:[:;=]['-]?[()DPpOo3/\\|]|<3)(?!\S)/u;
 
 /**
  * In order: an acronym (S.T.A.L.K.E.R), a word with inner apostrophes or number punctuation
- * (Don't, 40,000, v2.0, 3:33) or a leading "Re:" (Re:Legend, Re;Birth), an ampersand, or a separator that ends a phrase.
+ * (Don't, 40,000, v2.0, 3:33) or a leading "Re:" (Re:Legend, Re;Birth), an ampersand, or a
+ * separator that ends a phrase.
  * Hyphens only end a phrase when they touch a space: "Half-Life" is one phrase, "Ys -Origin-" is two.
  */
 const WORD_OR_SEPARATOR =
@@ -50,17 +51,23 @@ export function isEdge(token: string | null): boolean {
 
 /** Lists the n-grams of every length up to MAX_N, as tokens, with repeats. */
 export function ngramsOf(phrases: string[][]): string[][] {
-  return phrases.flatMap((phrase) =>
+  const inner = phrases.flatMap((phrase) =>
     phrase.flatMap((_, i) =>
       Array.from({ length: Math.min(MAX_N, phrase.length - i) }, (_, extra) =>
         phrase.slice(i, i + extra + 1),
       ),
     ),
   );
+  return [...inner, ...edgesOf(phrases)];
+}
+
+/** The words of a phrase, without wildcards and edges. */
+export function wordsOf(tokens: (string | null)[]): string[] {
+  return tokens.filter((token) => token !== null).filter((token) => !isEdge(token));
 }
 
 /** Lists the n-grams at the start and end of a name, marked with START and END. */
-export function edgesOf(phrases: string[][]): string[][] {
+function edgesOf(phrases: string[][]): string[][] {
   const first = phrases[0] ?? [];
   const last = phrases.at(-1) ?? [];
   return Array.from({ length: MAX_N }, (_, i) => i + 1).flatMap((n) => [

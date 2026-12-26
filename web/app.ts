@@ -1,6 +1,7 @@
 import { Chart, formatGames, formatShare, swatch } from './chart.ts';
+import { sum } from './counts.ts';
 import { make } from './dom.ts';
-import { Engine, MAX_SMOOTHING, sum } from './engine.ts';
+import { Engine, MAX_SMOOTHING } from './engine.ts';
 import type { Game, QueryOptions, Series } from './engine.ts';
 import type { Manifest } from './index-format.ts';
 
@@ -217,7 +218,7 @@ function termRow(item: Series, slot: number | null, toggleLabel: string | null) 
   panel.hidden = true;
 
   const addChip = (text: string, from: number, to: number, count: number) => {
-    const chip = make('button', 'chip', text);
+    const chip = make('button', '', text);
     chip.type = 'button';
     chip.title = formatGames(count, item.gamesExact);
     chip.setAttribute('aria-expanded', 'false');
@@ -255,7 +256,7 @@ function termRow(item: Series, slot: number | null, toggleLabel: string | null) 
   }
   head.append(chips);
   if (toggleLabel !== null) {
-    const button = make('button', 'chip split', toggleLabel);
+    const button = make('button', 'split', toggleLabel);
     button.type = 'button';
     button.addEventListener('click', () => {
       toggle(item.term);
@@ -275,7 +276,7 @@ function openGames(panel: HTMLElement, item: Series, from: number, to: number, c
   let games = listGames();
   const status = make('p', '', 'Loading…');
   const list = make('ol');
-  const more = make('button', 'chip', 'Show more');
+  const more = make('button', '', 'Show more');
   more.type = 'button';
   more.hidden = true;
   panel.replaceChildren(status, list, more);

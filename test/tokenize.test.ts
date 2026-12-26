@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { edgesOf, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
+import { ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
 
 const cases: [string, string[][]][] = [
   ["Tom Clancy's Rainbow Six® Siege X", [['Tom', "Clancy's", 'Rainbow', 'Six', 'Siege', 'X']]],
@@ -33,22 +33,17 @@ const cases: [string, string[][]][] = [
 
 const texts = (ngrams: string[][]) => ngrams.map((ngram) => ngram.join(' '));
 
-test('lists n-grams within phrases', () => {
+test('lists n-grams within phrases, and at the start and end of a name', () => {
   expect(texts(ngramsOf(tokenizePhrases('Half-Life (Source)')))).toStrictEqual([
     'Half',
     'Half Life',
     'Life',
     'Source',
-  ]);
-});
-
-test('lists the n-grams at the start and end of a name', () => {
-  expect(texts(edgesOf(tokenizePhrases('Half-Life (Source)')))).toStrictEqual([
     '_START_ Half',
     'Source _END_',
     '_START_ Half Life',
   ]);
-  expect(edgesOf(tokenizePhrases('!!!'))).toStrictEqual([]);
+  expect(ngramsOf(tokenizePhrases('!!!'))).toStrictEqual([]);
 });
 
 test.each(cases)('tokenizes %s', (name, expected) => {
