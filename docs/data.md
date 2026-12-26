@@ -86,7 +86,8 @@ files small.
 ## Gold
 
 Gold is split so that a visitor downloads only what a search needs. The formats are defined in
-`web/gold.ts`. Sizes are gzipped, from December 2026.
+`web/gold.ts`. Sizes are gzipped, from December 2026. Brotli makes
+them 10 to 20% smaller.
 
 | Files | Contents | Loaded | Size |
 |---|---|---|---|
@@ -111,11 +112,12 @@ Gold is split so that a visitor downloads only what a search needs. The formats 
 
 `npm run build` puts the page and the gold files together in `dist/`:
 
-1. Compiles the TypeScript in `web/` to JavaScript, without comments.
-2. Copies the code to `dist/assets/<hash>/` and the gold files to `dist/data/<hash>/`. Each hash is made from
+1. Bundles and minifies the code in `web/` with esbuild, into one script and one stylesheet.
+2. Puts the code in `dist/assets/<hash>/` and the gold files in `dist/data/<hash>/`. Each hash is made from
    the folder's contents, so browsers can keep the files forever and still pick up changes.
-3. Fills those folder names into `index.html`, and adds tags that make the browser fetch the code and
-   manifest straight away.
-4. Writes `_headers`, which sets the caching rules on hosts that support it.
+3. Fills those folder names into `index.html`.
+4. Adds a Brotli copy (`.br`) of every file that gets smaller. The originals stay, for clients that don't
+   accept Brotli.
+5. Adds `.htaccess` and `_headers`, which set the compression and caching rules on hosts that read them.
 
 The [README](../README.md#deploying) covers deploying it.
