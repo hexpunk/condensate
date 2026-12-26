@@ -64,12 +64,6 @@ function checkLength(length: number): void {
   }
 }
 
-function literal(text: string): Expr {
-  const tokens = tokenize(text);
-  checkLength(tokens.length);
-  return { type: 'ngram', tokens, inflect: null };
-}
-
 class Parser {
   readonly lexemes: Lexeme[];
   position = 0;
@@ -127,11 +121,6 @@ class Parser {
       this.position++;
       return inner;
     }
-    const lexeme = this.lexemes[this.position];
-    if (lexeme?.kind === 'literal') {
-      this.position++;
-      return literal(lexeme.value);
-    }
     return this.phrase();
   }
 
@@ -140,7 +129,9 @@ class Parser {
     let inflect: number | null = null;
     for (;;) {
       const lexeme = this.lexemes[this.position];
-      if (lexeme?.kind === 'text' && isEdge(lexeme.value)) {
+      if (lexeme?.kind === 'literal') {
+        tokens.push(...tokenize(lexeme.value));
+      } else if (lexeme?.kind === 'text' && isEdge(lexeme.value)) {
         tokens.push(lexeme.value);
       } else if (lexeme?.kind === 'text') {
         let { value } = lexeme;
@@ -169,13 +160,14 @@ class Parser {
       }
       this.position++;
     }
-    if (tokens.some(isEdge)) {
-      const placed = tokens[0] === START || tokens[1] === END;
-      if (!placed || tokens.length !== 2 || tokens.every(isEdge)) {
-        throw new QueryError('_START_ goes before, and _END_ after, a single word or *');
-      }
+    const edges = tokens.filter(isEdge).length;
+    if (edges > 1) {
+      throw new QueryError('only one _START_ or _END_ is allowed per phrase');
     }
-    checkLength(tokens.length);
+    if (edges === 1 && tokens[0] !== START && tokens.at(-1) !== END) {
+      throw new QueryError('_START_ goes before the words, and _END_ after them');
+    }
+    checkLength(tokens.length - edges);
     const words = tokens.filter((token) => token !== null);
     if (words.length === tokens.length) {
       return { type: 'ngram', tokens: words, inflect };

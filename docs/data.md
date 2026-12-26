@@ -52,8 +52,8 @@ date, it had passed when the latest crawl started, and the game isn't marked as 
   `Intl.Segmenter`. The rules are in `web/tokenize.ts`.
 - **2-grams** don't cross colons, brackets, slashes or spaced dashes, so "Half-Life 2: Episode Two" has no
   "2 Episode". They do cross commas, so "Papers, Please" is a 2-gram.
-- **The start and end** of each name are stored as 2-grams with its first and last words: `_START_ Half` and
-  `Two _END_`. They are kept apart from the real 2-grams and don't count towards their totals.
+- **The start and end** of each name are stored as n-grams of its first and last words, such as `_START_ Half`
+  and `_START_ Half Life`. They are kept apart from the others and don't count towards their totals.
 
 ### Files
 
@@ -65,10 +65,11 @@ them 10 to 20% smaller.
 |---|---|---|---|
 | `manifest.json` | Yearly totals and the number of games | Built into `index.html` | Under 1 KB |
 | `common.json` | The list of common words | With the first two-word search or game list | 2 KB |
-| `top/` (4 files) | Yearly counts for the most common 1-grams, 2-grams, first words and last words | When searching for `*`, `* *`, `_START_ *` or `* _END_` | 3 KB each |
+| `top/` (6 files) | Yearly counts for the most common n-grams, and those at the start and end of names | When searching for only wildcards, like `*` or `_START_ *` | 3 KB each |
 | `chart/1/` (1,024 files) | Yearly counts for every 1-gram | When searching for one word | 1 KB typical |
 | `chart/2/` (1,024 files) | Yearly counts for every 2-gram | When searching for two words | 2 KB typical, 60 KB at most |
-| `chart/edge/` (1,024 files) | Yearly counts for every first and last word | When searching with `_START_` or `_END_` | 1 KB typical |
+| `chart/edge-1/` (1,024 files) | Yearly counts for every first and last word | When searching for one word with `_START_` or `_END_` | 1 KB typical |
+| `chart/edge-2/` (1,024 files) | Yearly counts for every first and last 2-gram | When searching for two words with `_START_` or `_END_` | 2 KB typical, 53 KB at most |
 | `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical, 14 KB at most |
 | `common/` (about 890 files) | Games containing each common word | When a list is opened | 4 KB typical, 13 KB at most |
 
@@ -88,7 +89,7 @@ them 10 to 20% smaller.
 
 They rarely repeat. In December 2026, 93% of the 101,340 distinct 3-grams were in a single game, and only 229
 were in ten or more, against 1,500 of the 2-grams. Most of those are templates ("Curse of the") or one
-series ("101 Cats in"). To add them anyway, raise `MAX_N` and extend `KINDS` in `web/tokenize.ts`, reword the messages
+series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts`, reword the messages
 that say "one or two words", then run `npm run index`. Leaving out those found in only one game would keep the
 files small.
 

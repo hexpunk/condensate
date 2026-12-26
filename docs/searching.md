@@ -10,11 +10,11 @@ measured against the number of names instead, so `_START_ The` is the percentage
 | `* Simulator` | The ten most common replacements for `*` within the chosen years |
 | `*`, `* *` | The ten most common words, or two-word phrases, within the chosen years |
 | `Craft_INF` | Every inflection: Craft, Crafts, Crafted, Crafting |
-| `_START_ The`, `Simulator _END_` | Names that start or end with a word. `*` and `_INF` work here too |
+| `_START_ The`, `Escape Room _END_` | Names that start or end with a word or two. `*` and `_INF` work here too |
 | `(Cat + Cats)`, `(War - World War)` | Add or subtract |
 | `(Dungeon / Dungeons)` | Divide |
 | `(Goat * 10)` | Multiply by a number |
-| `[and/or]` | Treat symbols as text. This also protects commas, as in `[40,000]` |
+| `[and/or]` | Treat symbols as text. This also protects commas, as in `_START_ [40,000]` |
 
 - Searches are case-sensitive unless **Case-insensitive** is ticked. It applies to every kind of search. With
   `*` and `_INF`, all capitalizations of a phrase count as one result.
@@ -31,7 +31,7 @@ measured against the number of names instead, so `_START_ The` is the percentage
 ## Differences from Google's viewer
 
 - Phrases have one or two words. Google allows up to seven.
-- `_START_` and `_END_` mean the start and end of a name, not a sentence. They take one word.
+- `_START_` and `_END_` mean the start and end of a name, not a sentence.
 - There are no part-of-speech tags, dependency (`=>`) searches or alternative corpora.
 - There is no minimum frequency. Google leaves out n-grams found in fewer than 40 books.
 - Wildcards and `_INF` can be case-insensitive. Google allows only one or the other.

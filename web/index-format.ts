@@ -4,15 +4,17 @@
  *
  *   manifest.json           built into index.html
  *   common.json             the words that have files in common/
- *   top/<name>.json         yearly counts for a search of only wildcards: *, * *, _START_ * or * _END_
- *   chart/<kind>/<shard>.json  yearly counts of n-grams containing the words whose hash is <shard>
+ *   top/<n>.json            yearly counts for a search of only wildcards, like * or * *
+ *   top/start-<n>.json      the same for _START_ * and _START_ * *, and end-<n>.json for _END_
+ *   chart/<n>/<shard>.json  yearly counts of n-grams of length n containing the words whose hash is <shard>
+ *   chart/edge-<n>/<shard>.json  the same for n-grams at the start or end of a name
  *   names/<shard>.json      the games containing those words, except common words
  *   common/<position>-<page>.json  the games containing one common word, a page at a time
  *
  * Years are counted from Manifest.firstYear. "Folded" means lower-cased.
  */
 
-import type { Kind } from './tokenize.ts';
+import { END, isEdge, MAX_N, START } from './tokenize.ts';
 
 const SHARDS = 1024;
 const MS_PER_DAY = 86_400_000;
@@ -22,7 +24,7 @@ export const PAGE_GAMES = 200;
 export type YearCounts = number[];
 
 export interface ChartShard {
-  /** N-grams of one kind. Repeats are occurrences beyond the first in each game. */
+  /** N-grams of one length. Repeats are occurrences beyond the first in each game. */
   ngrams: [text: string, occurrences: YearCounts, repeats?: YearCounts][];
   /** Repeats across all capitalizations of an n-gram. Left out when there are none. */
   foldedRepeats: [folded: string, repeats: YearCounts][];
@@ -36,7 +38,7 @@ export interface Manifest {
   crawledAt: number;
   firstYear: number;
   gameCount: number;
-  /** What to divide by, per year, for each of KINDS: all 1-grams, all 2-grams, and all names. */
+  /** What to divide by, per year: all 1-grams, all 2-grams and so on, and lastly all names. */
   totals: number[][];
 }
 
@@ -73,16 +75,29 @@ export const MANIFEST_PATH = 'manifest.json';
 /** A list of every CommonWord. */
 export const COMMON_PATH = 'common.json';
 
-/**
- * A ChartShard of every n-gram among the TOP_REPLACEMENTS most common for some range of years, whether
- * or not capitalization counts.
- */
-export function topPath(name: Exclude<Kind, 'edge'> | 'start' | 'end'): string {
-  return `top/${name}.json`;
+type Phrase = (string | null)[];
+
+function lengthOf(phrase: Phrase): number {
+  return phrase.filter((token) => !isEdge(token)).length;
 }
 
-export function chartPath(kind: Kind, shard: string): string {
-  return `chart/${kind}/${shard}.json`;
+/**
+ * For a phrase of only wildcards, a ChartShard of every n-gram that fits it and is among the
+ * TOP_REPLACEMENTS most common for some range of years, whether or not capitalization counts.
+ */
+export function topPath(phrase: Phrase): string {
+  const edge = phrase[0] === START ? 'start-' : phrase.at(-1) === END ? 'end-' : '';
+  return `top/${edge}${lengthOf(phrase)}.json`;
+}
+
+/** The ChartShard for phrases like this one that contain a word from the shard. */
+export function chartPath(phrase: Phrase, shard: string): string {
+  return `chart/${phrase.some(isEdge) ? 'edge-' : ''}${lengthOf(phrase)}/${shard}.json`;
+}
+
+/** The position in Manifest.totals of what a phrase is measured against. */
+export function totalOf(phrase: Phrase): number {
+  return phrase.some(isEdge) ? MAX_N : lengthOf(phrase) - 1;
 }
 
 export function namesPath(shard: string): string {

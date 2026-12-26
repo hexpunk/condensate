@@ -52,9 +52,17 @@ test('reads the start and end of a name', () => {
   });
   expect(parseTerm('* _END_')).toStrictEqual({ type: 'wildcard', tokens: [null, '_END_'] });
   expect(parseTerm('_START_ Craft_INF')).toMatchObject({ inflect: 1 });
-  for (const misplaced of ['_START_', 'The _START_', '_END_ The', '_START_ _END_', '_START_ A B']) {
+  expect(parseTerm('Escape Room _END_')).toMatchObject({ tokens: ['Escape', 'Room', '_END_'] });
+  expect(parseTerm('_START_ * *')).toMatchObject({ tokens: ['_START_', null, null] });
+  for (const misplaced of ['The _START_', '_END_ The', 'A _START_ B']) {
     expect(() => parseTerm(misplaced), misplaced).toThrow(/goes before/);
   }
+  expect(parseTerm('_START_ [Warhammer 40,000]')).toMatchObject({
+    tokens: ['_START_', 'Warhammer', '40,000'],
+  });
+  expect(() => parseTerm('_START_ The _END_')).toThrow(/only one/);
+  expect(() => parseTerm('_START_')).toThrow(/no word/);
+  expect(() => parseTerm('_START_ A B C')).toThrow(/one or two words/);
   expect(() => parseTerm('fish_NOUN')).toThrow(/not supported/);
 });
 

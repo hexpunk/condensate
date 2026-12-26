@@ -1,13 +1,9 @@
 /** The longest n-gram that is indexed. */
 export const MAX_N = 2;
 
-/** Stand for the start and end of a name in 2-grams. Real words never contain underscores. */
+/** Stand for the start and end of a name in n-grams. Real words never contain underscores. */
 export const START = '_START_';
 export const END = '_END_';
-
-/** N-grams are kept and measured by length, except that those with START or END are separate. */
-export const KINDS = ['1', '2', 'edge'] as const;
-export type Kind = (typeof KINDS)[number];
 
 const TRADEMARKS = /[™®©℠]/g;
 const APOSTROPHES = /[‘’ʼ`´]/g;
@@ -48,32 +44,25 @@ export function isEdge(token: string | null): boolean {
   return token === START || token === END;
 }
 
-export function kindOf(tokens: (string | null)[]): Kind {
-  if (tokens.some(isEdge)) {
-    return 'edge';
-  }
-  return tokens.length === 1 ? '1' : '2';
-}
-
-/** Lists the n-grams of a name, as tokens, with repeats. */
+/** Lists the n-grams of every length up to MAX_N, as tokens, with repeats. */
 export function ngramsOf(phrases: string[][]): string[][] {
-  const first = phrases[0]?.[0];
-  const last = phrases.at(-1)?.at(-1);
-  const edges =
-    first === undefined || last === undefined
-      ? []
-      : [
-          [START, first],
-          [last, END],
-        ];
-  const inside = phrases.flatMap((phrase) =>
+  return phrases.flatMap((phrase) =>
     phrase.flatMap((_, i) =>
       Array.from({ length: Math.min(MAX_N, phrase.length - i) }, (_, extra) =>
         phrase.slice(i, i + extra + 1),
       ),
     ),
   );
-  return [...inside, ...edges];
+}
+
+/** Lists the n-grams at the start and end of a name, marked with START and END. */
+export function edgesOf(phrases: string[][]): string[][] {
+  const first = phrases[0] ?? [];
+  const last = phrases.at(-1) ?? [];
+  return Array.from({ length: MAX_N }, (_, i) => i + 1).flatMap((n) => [
+    ...(first.length >= n ? [[START, ...first.slice(0, n)]] : []),
+    ...(last.length >= n ? [[...last.slice(-n), END]] : []),
+  ]);
 }
 
 export function hasUnspacedScript(text: string): boolean {

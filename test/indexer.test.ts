@@ -3,7 +3,7 @@ import { buildIndex } from '../src/indexer.ts';
 import { Engine } from '../web/engine.ts';
 import { MANIFEST_PATH, PAGE_GAMES } from '../web/index-format.ts';
 import type { Manifest } from '../web/index-format.ts';
-import { ngramsOf, tokenize, tokenizePhrases } from '../web/tokenize.ts';
+import { edgesOf, ngramsOf, tokenize, tokenizePhrases } from '../web/tokenize.ts';
 
 const FIRST_YEAR = 2019;
 const LAST_YEAR = 2022;
@@ -44,7 +44,9 @@ const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST
 /** The n-grams of every game, worked out without the index. */
 const RECOUNT = GAMES.map((game) => ({
   ...game,
-  ngrams: ngramsOf(tokenizePhrases(game.name)).map((tokens) => tokens.join(' ')),
+  ngrams: [...ngramsOf(tokenizePhrases(game.name)), ...edgesOf(tokenizePhrases(game.name))].map(
+    (tokens) => tokens.join(' '),
+  ),
 }));
 const EVERY_NGRAM = [...new Set(RECOUNT.flatMap((game) => game.ngrams))];
 
@@ -52,7 +54,7 @@ const EDGE = /^_START_ | _END_$/;
 
 const search = async (text: string, caseInsensitive: boolean) =>
   (
-    await engine.search(EDGE.test(text) ? text : `[${text}]`, {
+    await engine.search(text.replace(/^(_START_ )?(.*?)( _END_)?$/, '$1[$2]$3'), {
       yearStart: FIRST_YEAR,
       yearEnd: LAST_YEAR,
       smoothing: 0,
@@ -80,7 +82,7 @@ test.each(EVERY_NGRAM)('matches a direct count of "%s"', async (text) => {
   );
 });
 
-test.each(['cat', 'the cat', 'e.t', '_start_ cat'])(
+test.each(['cat', 'the cat', 'e.t', '_start_ cat', '_start_ the cat'])(
   'counts each game once for any case of "%s"',
   async (text) => {
     const series = await search(text.replace('_start_', '_START_'), true);

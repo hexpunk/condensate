@@ -191,6 +191,13 @@ test('searches the start and end of names, as a share of names', async () => {
     'GOAT _END_',
   ]);
   expect(await appIds(engine, ['Farm _END_', '_START_ Farm'], 2020, 2022)).toStrictEqual([3, 4]);
+  expect((await first('_START_ Goat Farm'))?.values).toStrictEqual([0, 0, 1]);
+  expect((await first('_START_ * Simulator'))?.children.map((child) => child.label)).toStrictEqual([
+    '_START_ Farm Simulator',
+    '_START_ Goat Simulator',
+  ]);
+  expect((await first('* * _END_', { yearEnd: 2021 }))?.games).toStrictEqual([2, 1]);
+  expect(await appIds(engine, ['Goat Simulator _END_'], 2020, 2022)).toStrictEqual([1]);
 });
 
 test('combines n-grams', async () => {

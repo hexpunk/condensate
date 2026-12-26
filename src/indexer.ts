@@ -14,6 +14,7 @@ import {
   shardOf,
   TOP_REPLACEMENTS,
   topPath,
+  totalOf,
 } from '../web/index-format.ts';
 import type {
   ChartShard,
@@ -23,17 +24,15 @@ import type {
   YearCounts,
 } from '../web/index-format.ts';
 import {
-  END,
+  edgesOf,
   fold,
   hasUnspacedScript,
   isEdge,
-  kindOf,
-  KINDS,
+  MAX_N,
   ngramsOf,
   START,
   tokenizePhrases,
 } from '../web/tokenize.ts';
-import type { Kind } from '../web/tokenize.ts';
 import { INDEX_DIR, RAW_PATH } from './paths.ts';
 import { releaseDate } from './steam.ts';
 import type { SteamGame, SteamRelease } from './steam.ts';
@@ -51,7 +50,7 @@ interface Game {
 
 interface Ngram {
   text: string;
-  kind: Kind;
+  tokens: string[];
   /** Per year. */
   occurrences: number[];
   /** Positions in release order. */
@@ -134,21 +133,24 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   };
 
   const ngrams = new Map<string, Ngram>();
-  const totals = KINDS.map(noCounts);
+  const totals = Array.from({ length: MAX_N + 1 }, noCounts);
   for (const [position, { name, year }] of games.entries()) {
-    for (const tokens of ngramsOf(tokenizePhrases(name))) {
+    const phrases = tokenizePhrases(name);
+    for (const tokens of [...ngramsOf(phrases), ...edgesOf(phrases)]) {
       const text = tokens.join(' ');
       let ngram = ngrams.get(text);
       if (!ngram) {
-        ngram = { text, kind: kindOf(tokens), occurrences: noCounts(), games: new Set() };
+        ngram = { text, tokens, occurrences: noCounts(), games: new Set() };
         ngrams.set(text, ngram);
       }
       ngram.games.add(position);
       add(ngram.occurrences, year, 1);
-      // A name has both a start and an end, but is only one name.
-      if (tokens.at(-1) !== END) {
-        add(totals[KINDS.indexOf(ngram.kind)] ?? [], year, 1);
+      if (!tokens.some(isEdge)) {
+        add(totals[totalOf(tokens)] ?? [], year, 1);
       }
+    }
+    if (phrases.length > 0) {
+      add(totals[MAX_N] ?? [], year, 1);
     }
   }
   const sorted = [...ngrams.values()].sort((a, b) => (a.text < b.text ? -1 : 1));
@@ -212,39 +214,38 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
 
   const files = new Map<string, IndexFile>();
 
-  // An n-gram goes under each of its words, so that a wildcard in any position needs one file.
-  for (const kind of KINDS) {
-    const shards = new Map(SHARD_NAMES.map((shard) => [shard, [] as Ngram[]]));
-    for (const ngram of sorted.filter((candidate) => candidate.kind === kind)) {
-      const words = ngram.text.split(' ').filter((token) => !isEdge(token));
-      for (const shard of new Set(words.map((word) => shardOf(fold(word))))) {
-        shards.get(shard)?.push(ngram);
-      }
-    }
-    for (const [shard, list] of shards) {
-      files.set(chartPath(kind, shard), chartShard(list));
+  // Even empty files are written, so that searching for an unknown word doesn't fail.
+  const shards = new Map<string, Ngram[]>();
+  for (let n = 1; n <= MAX_N; n++) {
+    const words = Array.from({ length: n }, () => null);
+    for (const shard of SHARD_NAMES) {
+      shards.set(chartPath(words, shard), []);
+      shards.set(chartPath([START, ...words], shard), []);
     }
   }
+  // An n-gram goes under each of its words, so that a wildcard in any position needs one file.
+  for (const ngram of sorted) {
+    const words = ngram.tokens.filter((token) => !isEdge(token));
+    for (const shard of new Set(words.map((word) => shardOf(fold(word))))) {
+      shards.get(chartPath(ngram.tokens, shard))?.push(ngram);
+    }
+  }
+  for (const [path, list] of shards) {
+    files.set(path, chartShard(list));
+  }
 
-  const topLists = {
-    1: sorted.filter((ngram) => ngram.kind === '1'),
-    2: sorted.filter((ngram) => ngram.kind === '2'),
-    start: sorted.filter((ngram) => ngram.text.startsWith(START)),
-    end: sorted.filter((ngram) => ngram.text.endsWith(END)),
-  };
-  for (const name of ['1', '2', 'start', 'end'] as const) {
-    const list = topLists[name];
+  for (const [path, list] of Map.groupBy(sorted, (ngram) => topPath(ngram.tokens))) {
     const top = new Set([
       ...topNgrams(list, years),
       ...topNgrams(mergeCase(list), years).flatMap((merged) => merged.variants),
     ]);
-    files.set(topPath(name), chartShard(list.filter((ngram) => top.has(ngram))));
+    files.set(path, chartShard(list.filter((ngram) => top.has(ngram))));
   }
 
   const nameShards = new Map(SHARD_NAMES.map((shard) => [shard, new Set<number>()]));
   const common: CommonWord[] = [];
   for (const [word, variants] of byFolded) {
-    if (variants[0]?.kind !== '1') {
+    if (variants[0]?.tokens.length !== 1) {
       continue;
     }
     const list = allGames(variants);

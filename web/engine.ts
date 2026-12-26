@@ -6,6 +6,7 @@ import {
   shardOf,
   TOP_REPLACEMENTS,
   topPath,
+  totalOf,
   unpackDates,
   unpackYears,
 } from './index-format.ts';
@@ -13,7 +14,7 @@ import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './
 import { inflections } from './inflect.ts';
 import { parseTerm, QueryError, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
-import { END, fold, isEdge, kindOf, KINDS, ngramsOf, START, tokenizePhrases } from './tokenize.ts';
+import { edgesOf, fold, isEdge, ngramsOf, tokenizePhrases } from './tokenize.ts';
 
 const MAX_TERMS = 12;
 export const MAX_SMOOTHING = 50;
@@ -111,17 +112,6 @@ export function sum(values: number[]): number {
 
 function byFrequency(a: Ngram, b: Ngram): number {
   return sum(b.occurrences) - sum(a.occurrences) || (a.text < b.text ? -1 : 1);
-}
-
-/** The file for a phrase with no words in it, only wildcards. */
-function topFile(tokens: (string | null)[]): string {
-  if (tokens[0] === START) {
-    return topPath('start');
-  }
-  if (tokens.at(-1) === END) {
-    return topPath('end');
-  }
-  return topPath(tokens.length === 1 ? '1' : '2');
 }
 
 /** Unpacks chart data as it is looked up. */
@@ -248,13 +238,13 @@ export class Engine {
 
   /** Loads the table holding a phrase, from the smaller of its words' files. */
   private async phraseChart(tokens: string[]): Promise<ChartTable> {
-    return this.chart(chartPath(kindOf(tokens), shardOf(fold(await this.rarestWord(tokens)))));
+    return this.chart(chartPath(tokens, shardOf(fold(await this.rarestWord(tokens)))));
   }
 
   private async replacements(tokens: (string | null)[], options: QueryOptions): Promise<Ngram[]> {
     const word = tokens.find((token) => token !== null && !isEdge(token));
     const path =
-      typeof word === 'string' ? chartPath(kindOf(tokens), shardOf(fold(word))) : topFile(tokens);
+      typeof word === 'string' ? chartPath(tokens, shardOf(fold(word))) : topPath(tokens);
     const table = await this.chart(path);
     return table
       .matching(tokens, options.caseInsensitive)
@@ -322,7 +312,7 @@ export class Engine {
     occurrences: number[],
     options: QueryOptions,
   ): (number | null)[] {
-    const totals = this.totals[KINDS.indexOf(kindOf(tokens))] ?? [];
+    const totals = this.totals[totalOf(tokens)] ?? [];
     const shares = occurrences.map((count, year) => (totals[year] ? count / totals[year] : null));
     // Clip first, so the few games of the earliest years can't leak into the edge of a later range.
     return smooth(this.clip(shares, options), options.smoothing);
@@ -487,12 +477,11 @@ export class Engine {
     }
     for (const path of files) {
       for (const { phrases, ...game } of await this.namedGames(path)) {
-        if (
-          years.has(Number(game.releaseDate.slice(0, 4))) &&
-          ngramsOf(phrases ?? tokenizePhrases(game.name)).some((tokens) =>
-            texts.has(tokens.join(' ')),
-          )
-        ) {
+        if (!years.has(Number(game.releaseDate.slice(0, 4)))) {
+          continue;
+        }
+        const words = phrases ?? tokenizePhrases(game.name);
+        if ([...ngramsOf(words), ...edgesOf(words)].some((tokens) => texts.has(tokens.join(' ')))) {
           yield game;
         }
       }
