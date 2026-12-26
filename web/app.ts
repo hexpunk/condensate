@@ -400,6 +400,6 @@ const crawled = new Date(manifest.crawledAt * 1000).toLocaleDateString(undefined
 });
 byId('footer', HTMLElement).textContent =
   `${manifest.gameCount.toLocaleString()} released games from the Steam store, as of ${crawled}. ` +
-  'Not affiliated with Valve or Google.';
+  'Not affiliated with Valve.';
 form.inert = false;
 await load();
