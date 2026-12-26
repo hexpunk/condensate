@@ -94,14 +94,19 @@ function possibleLemmas(word: string): string[] {
  * Lists the English inflections of a word, in the word's own letter case.
  * `frequency` says how common a lower-case word is, and picks between possible base forms.
  */
-export function inflections(word: string, frequency: (word: string) => number): string[] {
+export async function inflections(
+  word: string,
+  frequency: (word: string) => Promise<number>,
+): Promise<string[]> {
   const lower = word.toLowerCase();
   let forms = IRREGULAR_BY_FORM.get(lower);
   if (!forms) {
     let best = lower;
     let bestFrequency = 0;
-    for (const lemma of possibleLemmas(lower)) {
-      const count = frequency(lemma);
+    const lemmas = possibleLemmas(lower);
+    const counts = await Promise.all(lemmas.map(frequency));
+    for (const [i, lemma] of lemmas.entries()) {
+      const count = counts[i] ?? 0;
       if (count > bestFrequency) {
         best = lemma;
         bestFrequency = count;

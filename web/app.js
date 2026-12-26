@@ -1,11 +1,9 @@
-import { Chart, formatShare, swatch } from './chart.js';
+import { Chart, formatGames, formatShare, swatch } from './chart.js';
 import { Engine, MAX_SMOOTHING } from './engine.ts';
-import { fromGaps } from './gold.ts';
 
 /** @typedef {import('./engine.ts').Series} Series */
-/** @typedef {import('./gold.ts').GoldIndex} GoldIndex */
-/** @typedef {import('./gold.ts').GoldGames} GoldGames */
-/** @typedef {{ appId: number, name: string, releaseDate: string }} Game */
+/** @typedef {import('./engine.ts').Game} Game */
+/** @typedef {import('./gold.ts').Manifest} Manifest */
 /** @typedef {{ series: Series, id: string, slot: number, parent: string | null }} Entry */
 /** @typedef {{ content: string, yearStart: number, yearEnd: number, smoothing: number, caseInsensitive: boolean }} State */
 
@@ -44,11 +42,15 @@ function make(name, className = '', text = '') {
   return element;
 }
 
-/** @param {string} url */
-async function getJson(url) {
-  const response = await fetch(url);
+/**
+ * Loads a gold file. The folder's name changes with its contents, so files can be cached for good.
+ * @param {string} path
+ * @returns {Promise<unknown>}
+ */
+async function loadGold(path) {
+  const response = await fetch(`${document.body.dataset['gold']}/${path}`);
   if (!response.ok) {
-    throw new Error(`${url} returned ${response.status}`);
+    throw new Error(`${path} returned ${response.status}`);
   }
   return response.json();
 }
@@ -68,38 +70,16 @@ const chart = new Chart(byId('chart', HTMLElement), toggle);
 
 /** @type {Engine} */
 let engine;
-/** Names and dates for every game, fetched once. @type {Promise<Game[]> | null} */
-let gamesPromise = null;
-/** @type {number} */
-let crawledAt;
 /** @type {State} */
 let state;
 /** @type {Series[]} */
 let series = [];
 /** The combined lines currently split into their parts. @type {Set<string>} */
 let expanded = new Set();
-
-/**
- * The crawl time in the address keeps a cached copy from being paired with newer n-grams.
- * @returns {Promise<Game[]>}
- */
-function loadGames() {
-  gamesPromise ??= getJson(`data/games.json?v=${crawledAt}`).then((/** @type {GoldGames} */ gold) => {
-    if (gold.crawledAt !== crawledAt) {
-      throw new Error('games.json and ngrams.json are from different builds');
-    }
-    const days = fromGaps(gold.days);
-    return gold.appIds.map((appId, i) => ({
-      appId,
-      name: gold.names[i] ?? '',
-      releaseDate: new Date((days[i] ?? 0) * 86_400_000).toISOString().slice(0, 10),
-    }));
-  });
-  gamesPromise.catch(() => {
-    gamesPromise = null;
-  });
-  return gamesPromise;
-}
+/** The years on the chart, which lag behind the form while a search loads. */
+let shownYears = { start: 0, end: 0 };
+/** What is being loaded, so that a slow search can't replace a newer one. */
+let latestSearch = 0;
 
 /** @returns {State} */
 function stateFromUrl() {
@@ -140,18 +120,34 @@ function showNotices(messages) {
   notices.replaceChildren(...messages.map((message) => make('p', '', message)));
 }
 
-function load() {
+async function load() {
+  const search = ++latestSearch;
   fillForm();
   document.title = state.content ? `${state.content} - Condensate` : 'Condensate';
-  const found = engine.search(state.content, state);
-  series = found.series;
-  // As on Google's viewer, wildcards and inflections start split and case variants start merged.
-  expanded = new Set(
-    series.filter((item) => item.type === 'wildcard' || item.type === 'inflection').map((item) => item.term),
-  );
-  results.hidden = series.length === 0;
-  showNotices(state.content === '' ? ['Enter a word or a two-word phrase to search for.'] : found.notices);
-  render();
+  results.classList.add('loading');
+  try {
+    const found = await engine.search(state.content, state);
+    if (search !== latestSearch) {
+      return;
+    }
+    series = found.series;
+    shownYears = { start: state.yearStart, end: state.yearEnd };
+    // As on Google's viewer, wildcards and inflections start split and case variants start merged.
+    expanded = new Set(
+      series.filter((item) => item.type === 'wildcard' || item.type === 'inflection').map((item) => item.term),
+    );
+    results.hidden = series.length === 0;
+    showNotices(state.content === '' ? ['Enter a word or a two-word phrase to search for.'] : found.notices);
+    render();
+  } catch (error) {
+    if (search !== latestSearch) {
+      return;
+    }
+    console.error(error);
+    results.hidden = true;
+    showNotices(['The data for this search couldn’t be loaded. Try again, or reload the page.']);
+  }
+  results.classList.remove('loading');
 }
 
 /** Every line, merged or split, with a fixed colour slot. @returns {Entry[]} */
@@ -188,9 +184,10 @@ function render() {
       slot,
       values: item.values,
       games: item.games,
+      gamesExact: item.gamesExact,
       toggles: parent !== null || item.children.length > 0,
     })),
-    state.yearStart,
+    shownYears.start,
   );
 
   const rows = [];
@@ -226,7 +223,7 @@ function yearRanges(games) {
     if (count === 0) {
       return;
     }
-    const year = state.yearStart + i;
+    const year = shownYears.start + i;
     current ??= { from: year, to: year, count: 0 };
     current.to = year;
     current.count += count;
@@ -267,7 +264,7 @@ function termRow(item, slot, toggleLabel) {
   const addChip = (text, from, to, count) => {
     const chip = make('button', 'chip', text);
     chip.type = 'button';
-    chip.title = `${count.toLocaleString()} ${count === 1 ? 'game' : 'games'}`;
+    chip.title = formatGames(count, item.gamesExact);
     chip.setAttribute('aria-expanded', 'false');
     chip.addEventListener('click', () => {
       const wasOpen = chip.getAttribute('aria-expanded') === 'true';
@@ -277,7 +274,7 @@ function termRow(item, slot, toggleLabel) {
       panel.hidden = wasOpen;
       if (!wasOpen) {
         chip.setAttribute('aria-expanded', 'true');
-        openGames(panel, item, from, to);
+        openGames(panel, item, from, to, count);
       }
     });
     chips.append(chip);
@@ -287,7 +284,7 @@ function termRow(item, slot, toggleLabel) {
   if (total === 0) {
     chips.append(make('span', 'hint', 'No games in these years'));
   } else {
-    addChip(`All ${total.toLocaleString()}`, state.yearStart, state.yearEnd, total);
+    addChip(item.gamesExact || total === 1 ? `All ${total.toLocaleString()}` : `All (up to ${total.toLocaleString()})`, shownYears.start, shownYears.end, total);
     if (ranges.length > 1) {
       for (const { from, to, count } of ranges) {
         addChip(from === to ? String(from) : `${from}–${to}`, from, to, count);
@@ -312,9 +309,10 @@ function termRow(item, slot, toggleLabel) {
  * @param {Series} item
  * @param {number} from
  * @param {number} to
+ * @param {number} count How many games to expect.
  */
-function openGames(panel, item, from, to) {
-  const numbers = engine.games(item.term, { ...state, caseInsensitive: item.caseInsensitive }, from, to);
+function openGames(panel, item, from, to, count) {
+  let games = engine.listGames(item.texts, from, to);
   const status = make('p', '', 'Loading…');
   const list = make('ol');
   const more = make('button', 'chip', 'Show more');
@@ -325,20 +323,30 @@ function openGames(panel, item, from, to) {
   const showPage = async () => {
     more.disabled = true;
     try {
-      const games = await loadGames();
-      const page = numbers.slice(list.children.length, list.children.length + PAGE_SIZE);
-      list.append(...page.flatMap((number) => games[number] ?? []).map(gameRow));
-      const shown = list.children.length;
-      const total = numbers.length.toLocaleString();
-      if (shown < numbers.length) {
-        status.textContent = `First ${shown.toLocaleString()} of ${total} games, oldest first`;
-      } else {
-        status.textContent = numbers.length === 1 ? '1 game' : `${total} games, oldest first`;
+      const page = [];
+      let finished = false;
+      while (page.length < PAGE_SIZE && !finished) {
+        const next = await games.next();
+        if (next.done) {
+          finished = true;
+        } else {
+          page.push(gameRow(next.value));
+        }
       }
+      list.append(...page);
+      const now = list.children.length;
+      finished ||= item.gamesExact && now >= count;
+      status.textContent = finished
+        ? `${formatGames(now, true)}${now === 1 ? '' : ', oldest first'}`
+        : `First ${now.toLocaleString()} of ${formatGames(count, item.gamesExact)}, oldest first`;
       more.textContent = 'Show more';
-      more.hidden = shown >= numbers.length;
-    } catch {
-      status.textContent = 'The game names couldn’t be loaded.';
+      more.hidden = finished;
+    } catch (error) {
+      console.error(error);
+      // A generator that failed is finished, so start the list again.
+      games = engine.listGames(item.texts, from, to);
+      list.replaceChildren();
+      status.textContent = 'The games couldn’t be loaded.';
       more.textContent = 'Try again';
       more.hidden = false;
     }
@@ -372,13 +380,13 @@ function renderTable(all) {
   }
   head.append(headRow);
   const body = make('tbody');
-  for (let year = state.yearStart; year <= state.yearEnd; year++) {
+  for (let year = shownYears.start; year <= shownYears.end; year++) {
     const row = make('tr');
     const heading = make('th', '', String(year));
     heading.scope = 'row';
     row.append(heading);
     for (const entry of all) {
-      row.append(make('td', '', formatShare(entry.series.values[year - state.yearStart] ?? null)));
+      row.append(make('td', '', formatShare(entry.series.values[year - shownYears.start] ?? null)));
     }
     body.append(row);
   }
@@ -410,7 +418,7 @@ function submit() {
   if (url !== location.search) {
     history.pushState(null, '', url);
   }
-  load();
+  void load();
 }
 
 form.addEventListener('submit', (event) => {
@@ -422,32 +430,28 @@ for (const input of [yearStartInput, yearEndInput, caseInput, smoothingInput]) {
 }
 window.addEventListener('popstate', () => {
   state = stateFromUrl();
-  load();
+  void load();
 });
 
 async function start() {
-  /** @type {GoldIndex} */
-  const gold = await getJson('data/ngrams.json');
-  crawledAt = gold.crawledAt;
-  engine = new Engine(gold);
+  const manifest = /** @type {Manifest} */ (await loadGold('manifest.json'));
+  engine = new Engine(manifest, loadGold);
   for (const input of [yearStartInput, yearEndInput]) {
     input.min = String(engine.firstYear);
     input.max = String(engine.lastYear);
   }
-  const date = new Date(crawledAt * 1000).toLocaleDateString(undefined, { dateStyle: 'long' });
+  const date = new Date(manifest.crawledAt * 1000).toLocaleDateString(undefined, { dateStyle: 'long' });
   byId('footer', HTMLElement).textContent =
-    `${(gold.yearOffsets.at(-1) ?? 0).toLocaleString()} released games from the Steam store, as of ${date}. ` +
+    `${manifest.gameCount.toLocaleString()} released games from the Steam store, as of ${date}. ` +
     'Not affiliated with Valve or Google.';
   state = stateFromUrl();
-  load();
   form.inert = false;
-  // Fetch names ahead of the first click. A failure here is retried and reported on that click.
-  loadGames().catch(() => {});
+  await load();
 }
 
 try {
   await start();
 } catch (error) {
   console.error(error);
-  showNotices(['The n-gram data couldn’t be loaded. Reload the page to try again.']);
+  showNotices(['The data couldn’t be loaded. Reload the page to try again.']);
 }

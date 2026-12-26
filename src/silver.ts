@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { BRONZE_PATH, SILVER_PATH } from './paths.ts';
 import type { SteamRelease } from './steam.ts';
-import { tokenizePhrases } from '../web/tokenize.ts';
+import { ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
 
 export interface SourceGame {
   appId: number;
@@ -72,7 +72,7 @@ export function buildSilver(db: DatabaseSync, source: Iterable<SourceGame>, craw
   `);
 
   const ngrams = new Map<string, Ngram>();
-  function count(appId: number, ...tokens: string[]): void {
+  function count(appId: number, tokens: string[]): void {
     const text = tokens.join(' ');
     let ngram = ngrams.get(text);
     if (!ngram) {
@@ -89,14 +89,8 @@ export function buildSilver(db: DatabaseSync, source: Iterable<SourceGame>, craw
       continue;
     }
     insertGame.run(appId, name.trim(), date, Number(date.slice(0, 4)));
-    for (const phrase of tokenizePhrases(name)) {
-      for (const [i, token] of phrase.entries()) {
-        count(appId, token);
-        const following = phrase[i + 1];
-        if (following !== undefined) {
-          count(appId, token, following);
-        }
-      }
+    for (const tokens of ngramsOf(tokenizePhrases(name))) {
+      count(appId, tokens);
     }
   }
 

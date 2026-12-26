@@ -1,3 +1,6 @@
+/** The longest n-gram that is indexed. */
+export const MAX_N = 2;
+
 const TRADEMARKS = /[™®©℠]/g;
 const APOSTROPHES = /[‘’ʼ`´]/g;
 
@@ -7,7 +10,7 @@ const APOSTROPHES = /[‘’ʼ`´]/g;
  * Hyphens only end a phrase when they touch a space: "Half-Life" is one phrase, "Ys -Origin-" is two.
  */
 const LEXER =
-  /(?<acronym>(?:\p{L}\.){2,}(?:\p{L}(?![\p{L}\p{M}\p{N}]))?)|(?<word>[\p{L}\p{M}\p{N}]+(?:(?:'|(?<=\p{N})[.,](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(?<and>&)|(?<separator>[:;|/\\()[\]{}<>~•·・–—―「」『』【】]|(?<=\s)-|-(?=\s))/gu;
+  /(?<acronym>(?:\p{L}\.)+\p{L}(?![\p{L}\p{M}\p{N}]))|(?<word>[\p{L}\p{M}\p{N}]+(?:(?:'|(?<=\p{N})[.,](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(?<and>&)|(?<separator>[:;|/\\()[\]{}<>~•·・–—―「」『』【】]|(?<=\s)-|-(?=\s))/gu;
 
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
@@ -24,8 +27,6 @@ export function tokenizePhrases(text: string): string[][] {
         phrases.push(phrase);
         phrase = [];
       }
-    } else if (groups['acronym'] !== undefined) {
-      phrase.push(groups['acronym'].replace(/\.$/, ''));
     } else if (UNSPACED_SCRIPT.test(match[0])) {
       for (const part of segmenter.segment(match[0])) {
         if (part.isWordLike) {
@@ -40,6 +41,19 @@ export function tokenizePhrases(text: string): string[][] {
     phrases.push(phrase);
   }
   return phrases;
+}
+
+/** Lists the n-grams of every length up to MAX_N, as tokens, with repeats. */
+export function ngramsOf(phrases: string[][]): string[][] {
+  return phrases.flatMap((phrase) =>
+    phrase.flatMap((_, i) =>
+      Array.from({ length: Math.min(MAX_N, phrase.length - i) }, (_, extra) => phrase.slice(i, i + extra + 1)),
+    ),
+  );
+}
+
+export function hasUnspacedScript(text: string): boolean {
+  return UNSPACED_SCRIPT.test(text);
 }
 
 /** Tokenizes a search term with the same rules, as a single phrase. */

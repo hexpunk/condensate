@@ -6,7 +6,9 @@ Everything is written to `data/`, which is not checked in.
 |---|---|---|
 | Bronze | `npm run bronze` | `data/bronze.db`: what Steam returned |
 | Silver | `npm run silver` | `data/silver.db`: released games, n-grams and yearly counts |
-| Gold | `npm run gold` | `data/gold/*.json`: compact files that ship with the page |
+| Gold | `npm run gold` | `data/gold/`: small files that ship with the page |
+
+`npm run refine` runs silver and gold. `npm run update` runs all three and then builds the site.
 
 ## Bronze
 
@@ -43,15 +45,30 @@ Silver holds games that are already released and have a name.
 | `ngram_year` | Occurrences and games per n-gram per year |
 | `year_total` | All occurrences per n-gram length per year |
 
+### Why not 3-grams?
+
+They rarely repeat. In December 2026, 93% of the 101,340 distinct 3-grams were in a single game, and only 229
+were in ten or more, against 1,500 of the 2-grams. Most of those are templates ("Curse of the") or one
+series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts` and the phrase length limit
+in `web/parse.ts`, then run `npm run refine`. Leaving out those found in only one game would keep the
+files small.
+
 ## Gold
 
-The formats are defined in `web/gold.ts`. Games are numbered in release order, so a sorted list of game
-numbers is also in date order, and a year is a range of numbers. The browser works out yearly counts from
-those lists when the page loads.
+Gold is split so that a visitor downloads only what a search needs. The formats are defined in
+`web/gold.ts`. Sizes are gzipped, from December 2026.
 
-| File | Contents | Gzipped, December 2026 |
-|---|---|---|
-| `ngrams.json` | Every n-gram, its games, and where each year starts | 2.7 MB |
-| `games.json` | App ids, names and release dates | 1.9 MB |
+| Files | Contents | Loaded | Size |
+|---|---|---|---|
+| `manifest.json` | Yearly totals, the list of common words, and data for a bare `*` | Every visit | 5 KB |
+| `chart/` (1,024 files) | Yearly counts for every n-gram | When searching | 3 KB typical, 63 KB at most |
+| `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical |
+| `common/` (about 890 files) | Games containing each common word | When a list is opened | 3 to 8 KB |
 
-The chart only needs `ngrams.json`. `games.json` loads afterwards, for the game lists.
+- A hash of the lower-cased word picks its file in `chart/` and `names/`.
+- A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
+- **Common words** are those in more than 200 games. Their games are cut into pages of 200 in release order,
+  and the manifest gives the year each page starts.
+- The games for a 2-gram are found by loading its rarer word and picking out the names that match.
+- Some names repeat a word or use two capitalizations of it. `chart/` records those, so game counts for one
+  n-gram and for case-insensitive searches are exact.

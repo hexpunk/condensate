@@ -19,6 +19,9 @@ The chart shows, for each year, the percentage of all n-grams of the same length
   of the chosen range. Combined searches smooth each part before doing the arithmetic.
 - Click a line to focus it, and double-click to reset. Right-click a combined line to split or merge it,
   or use the button in the list below the chart.
+- Wildcards, inflections and combined searches can match one game in several ways. The page says "up to" for
+  their game counts, because finding the exact number would mean loading every game. The percentages are
+  not affected.
 - The page address holds the whole search, using Google's parameter names: `content`, `year_start`,
   `year_end`, `smoothing` and `case_insensitive`.
 

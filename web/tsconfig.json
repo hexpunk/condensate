@@ -3,7 +3,6 @@
   "compilerOptions": {
     "noEmit": false,
     "rootDir": ".",
-    "outDir": "../dist",
     "rewriteRelativeImportExtensions": true
   },
   "include": ["."]

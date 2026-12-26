@@ -6,10 +6,10 @@
     <meta name="color-scheme" content="light dark">
     <title>Condensate: Steam game name n-grams</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="style.css">
-    <script type="module" src="app.js"></script>
+    <link rel="stylesheet" href="%ASSETS%/style.css">
+    <script type="module" src="%ASSETS%/app.js"></script>
   </head>
-  <body>
+  <body data-gold="%DATA%">
     <header>
       <h1>Condensate</h1>
       <p id="tagline">How words in Steam game names have come and gone</p>
@@ -41,7 +41,7 @@
           </details>
         </div>
       </form>
-      <div id="notices" role="status"><p>Loading the n-gram data…</p></div>
+      <div id="notices" role="status"><p>Loading…</p></div>
       <section id="results" hidden>
         <div id="chart"></div>
         <p class="hint">Click a line to focus it and double-click to reset. Right-click a combined line to split or merge it.</p>

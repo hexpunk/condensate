@@ -5,6 +5,7 @@
  * @property {number} slot Position in the colour order, fixed for as long as the line exists.
  * @property {(number | null)[]} values
  * @property {number[]} games
+ * @property {boolean} gamesExact When false, `games` can count a game more than once.
  * @property {boolean} toggles Whether right-click splits or merges it.
  */
 
@@ -34,6 +35,16 @@ export function swatch(slot) {
   line.style.stroke = seriesColor(slot);
   svg.append(line);
   return svg;
+}
+
+/**
+ * @param {number} count
+ * @param {boolean} exact
+ */
+export function formatGames(count, exact) {
+  // At most one game can't be counted twice.
+  const prefix = exact || count <= 1 ? '' : 'up to ';
+  return `${prefix}${count.toLocaleString()} ${count === 1 ? 'game' : 'games'}`;
 }
 
 /** @param {number | null} value */
@@ -361,8 +372,7 @@ export class Chart {
       const value = document.createElement('strong');
       value.textContent = formatShare(line.values[index] ?? null);
       const label = document.createElement('span');
-      const games = line.games[index] ?? 0;
-      label.textContent = `${line.label} (${games.toLocaleString()} ${games === 1 ? 'game' : 'games'})`;
+      label.textContent = `${line.label} (${formatGames(line.games[index] ?? 0, line.gamesExact)})`;
       row.append(swatch(line.slot), value, label);
       return row;
     });

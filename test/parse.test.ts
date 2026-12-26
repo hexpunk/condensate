@@ -45,12 +45,12 @@ test('explains what it cannot search', () => {
   assert.throws(() => parseTerm('a +'), /no word/);
 });
 
-test('inflects in the case of the word given', () => {
+test('inflects in the case of the word given', async () => {
   const vocabulary = new Set(['craft', 'zombie', 'hop']);
-  const frequency = (w: string) => (vocabulary.has(w) ? 1 : 0);
-  assert.deepEqual(inflections('Crafting', frequency), ['Craft', 'Crafts', 'Crafted', 'Crafting']);
-  assert.deepEqual(inflections('zombies', frequency).slice(0, 2), ['zombie', 'zombies']);
-  assert.ok(inflections('HOPPING', frequency).includes('HOPPED'));
-  assert.ok(inflections('wolf', frequency).includes('wolves'));
-  assert.deepEqual(inflections('King', frequency)[0], 'King');
+  const frequency = async (w: string) => (vocabulary.has(w) ? 1 : 0);
+  assert.deepEqual(await inflections('Crafting', frequency), ['Craft', 'Crafts', 'Crafted', 'Crafting']);
+  assert.deepEqual((await inflections('zombies', frequency)).slice(0, 2), ['zombie', 'zombies']);
+  assert.ok((await inflections('HOPPING', frequency)).includes('HOPPED'));
+  assert.ok((await inflections('wolf', frequency)).includes('wolves'));
+  assert.deepEqual((await inflections('King', frequency))[0], 'King');
 });

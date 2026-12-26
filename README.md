@@ -9,15 +9,29 @@ You need Node 24 or later. No Steam API key is needed.
 
 ```sh
 npm install
-npm run data    # crawl Steam and process the results (about a minute)
-npm run build   # assemble the site in dist/
+npm run update  # crawl Steam, process the results and build the site (about a minute)
 npm start       # serve it at http://localhost:8080
 ```
 
-`dist/` is a plain static site, so any static host can serve it. Make sure the host compresses JSON.
-All its paths are relative, so it also works from a subfolder.
+## Updating
 
-To refresh the data, run `npm run data` and `npm run build` again.
+| Command | Use it to |
+|---|---|
+| `npm run update` | Refresh everything with the latest games from Steam |
+| `npm run refine && npm run build` | Reprocess the crawl you already have, for example after changing the tokenizer |
+| `npm run build` | Rebuild the site after changing only the page |
+
+If a step fails, the ones after it don't run. A failed or incomplete crawl leaves the old data alone.
+
+## Deploying
+
+Upload `dist/` to any static host. All its paths are relative, so it also works from a subfolder.
+
+- Make sure the host compresses JSON. A first visit is then about 60 KB.
+- Everything under `assets/` and `data/` can be cached forever, because the folder names change with the
+  contents. `dist/_headers` sets this up on Cloudflare Pages and Netlify. On other hosts, send
+  `Cache-Control: public, max-age=31536000, immutable` for those folders, but not for `index.html`.
+- There are about 2,900 files, so check that the host allows that many.
 
 ## Development
 

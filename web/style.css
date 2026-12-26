@@ -189,6 +189,10 @@ summary {
   background: var(--raised);
 }
 
+#results.loading {
+  opacity: 0.5;
+}
+
 #chart {
   position: relative;
 }

@@ -22,7 +22,8 @@ createServer(async (req, res) => {
       throw new Error('unknown file type');
     }
     const body = await readFile(path);
-    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' }).end(body);
+    const cache = /^\/(assets|data)\//.test(pathname) ? 'public, max-age=31536000, immutable' : 'no-cache';
+    res.writeHead(200, { 'content-type': type, 'cache-control': cache }).end(body);
   } catch {
     res.writeHead(404).end('Not found');
   }
