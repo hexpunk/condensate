@@ -107,7 +107,11 @@ class ChartTable {
   }
 
   /** Turns occurrences into games, given the repeats recorded for the text. */
-  private withoutRepeats(occurrences: number[], repeats: Record<string, YearCounts>, text: string): number[] {
+  private withoutRepeats(
+    occurrences: number[],
+    repeats: Record<string, YearCounts>,
+    text: string,
+  ): number[] {
     // Object.hasOwn, because game names contain words like "constructor".
     const extra = this.unpack(Object.hasOwn(repeats, text) ? (repeats[text] ?? []) : []);
     return occurrences.map((count, year) => count - (extra[year] ?? 0));
@@ -119,12 +123,16 @@ class ChartTable {
       return [];
     }
     const occurrences = this.unpack(pairs);
-    return [{ text, occurrences, games: this.withoutRepeats(occurrences, this.shard.repeats, text) }];
+    return [
+      { text, occurrences, games: this.withoutRepeats(occurrences, this.shard.repeats, text) },
+    ];
   }
 
   /** Every capitalization, most common first. */
   variants(text: string): Ngram[] {
-    return (this.byFolded.get(fold(text)) ?? []).flatMap((variant) => this.exact(variant)).sort(byFrequency);
+    return (this.byFolded.get(fold(text)) ?? [])
+      .flatMap((variant) => this.exact(variant))
+      .sort(byFrequency);
   }
 
   /** The number of games containing any capitalization, given the sum of their occurrences. */
@@ -133,7 +141,9 @@ class ChartTable {
   }
 
   matching(test: (tokens: string[]) => boolean): Ngram[] {
-    return [...this.byText.keys()].filter((text) => test(text.split(' '))).flatMap((text) => this.exact(text));
+    return [...this.byText.keys()]
+      .filter((text) => test(text.split(' ')))
+      .flatMap((text) => this.exact(text));
   }
 }
 
@@ -156,7 +166,10 @@ export class Engine {
     this.lastYear = manifest.firstYear + this.years - 1;
     this.top = new ChartTable(manifest.top, this.years);
     this.common = new Map(
-      manifest.common.map(([word, games, pageYears], position) => [word, { position, games, pageYears }]),
+      manifest.common.map(([word, games, pageYears], position) => [
+        word,
+        { position, games, pageYears },
+      ]),
     );
   }
 
@@ -174,7 +187,10 @@ export class Engine {
   }
 
   private chart(word: string): Promise<ChartTable> {
-    return this.cached(`chart/${shardOf(fold(word))}.json`, (raw: ChartShard) => new ChartTable(raw, this.years));
+    return this.cached(
+      `chart/${shardOf(fold(word))}.json`,
+      (raw: ChartShard) => new ChartTable(raw, this.years),
+    );
   }
 
   /** The word of a phrase that is in the fewest games, whose files are the smallest. */
@@ -187,7 +203,11 @@ export class Engine {
     const word = tokens.find((token) => token !== null);
     const table = typeof word === 'string' ? await this.chart(word) : this.top;
     return table
-      .matching((found) => found.length === tokens.length && tokens.every((token, i) => token === null || token === found[i]))
+      .matching(
+        (found) =>
+          found.length === tokens.length &&
+          tokens.every((token, i) => token === null || token === found[i]),
+      )
       .map((ngram) => ({ ngram, count: sum(this.clip(ngram.occurrences, options)) }))
       .filter(({ count }) => count > 0)
       .sort((a, b) => b.count - a.count || byFrequency(a.ngram, b.ngram))
@@ -208,7 +228,9 @@ export class Engine {
   }
 
   private add(lists: number[][]): number[] {
-    return Array.from({ length: this.years }, (_, year) => sum(lists.map((list) => list[year] ?? 0)));
+    return Array.from({ length: this.years }, (_, year) =>
+      sum(lists.map((list) => list[year] ?? 0)),
+    );
   }
 
   private sumGroup(n: number, ngrams: Ngram[]): Group {
@@ -239,9 +261,16 @@ export class Engine {
   }
 
   /** Loads the data for every n-gram in an expression. */
-  private async groups(expr: Expr, options: QueryOptions, found = new Map<Expr, Group>()): Promise<Map<Expr, Group>> {
+  private async groups(
+    expr: Expr,
+    options: QueryOptions,
+    found = new Map<Expr, Group>(),
+  ): Promise<Map<Expr, Group>> {
     if (expr.type === 'binary') {
-      await Promise.all([this.groups(expr.left, options, found), this.groups(expr.right, options, found)]);
+      await Promise.all([
+        this.groups(expr.left, options, found),
+        this.groups(expr.right, options, found),
+      ]);
     } else if (expr.type === 'scale') {
       await this.groups(expr.left, options, found);
     } else {
@@ -260,7 +289,9 @@ export class Engine {
   /** Smooths each n-gram first and combines afterwards, so ratios aren't dominated by empty years. */
   private values(expr: Expr, groups: Map<Expr, Group>, options: QueryOptions): (number | null)[] {
     if (expr.type === 'scale') {
-      return this.values(expr.left, groups, options).map((value) => (value === null ? null : value * expr.factor));
+      return this.values(expr.left, groups, options).map((value) =>
+        value === null ? null : value * expr.factor,
+      );
     }
     if (expr.type !== 'binary') {
       const group = groups.get(expr);
@@ -292,7 +323,12 @@ export class Engine {
     const groups = await this.groups(expr, options);
     // An n-gram used twice, as in (a / (a + b)), only counts once towards the games.
     const distinct = [
-      ...new Map([...groups.values()].map((group) => [group.ngrams.map((ngram) => ngram.text).join('\n'), group])).values(),
+      ...new Map(
+        [...groups.values()].map((group) => [
+          group.ngrams.map((ngram) => ngram.text).join('\n'),
+          group,
+        ]),
+      ).values(),
     ].filter((group) => group.ngrams.length > 0);
     const first = distinct[0];
     if (!first) {
@@ -334,10 +370,18 @@ export class Engine {
         children: ngrams.slice(0, TOP_REPLACEMENTS).map(single),
       };
     }
-    return { ...base, label: options.caseInsensitive ? (ngrams[0]?.text ?? term) : term, type: 'ngram', children: [] };
+    return {
+      ...base,
+      label: options.caseInsensitive ? (ngrams[0]?.text ?? term) : term,
+      type: 'ngram',
+      children: [],
+    };
   }
 
-  async search(content: string, options: QueryOptions): Promise<{ series: Series[]; notices: string[] }> {
+  async search(
+    content: string,
+    options: QueryOptions,
+  ): Promise<{ series: Series[]; notices: string[] }> {
     const terms = splitQuery(content);
     const results = await Promise.all(
       terms.slice(0, MAX_TERMS).map(async (term) => {
@@ -370,11 +414,18 @@ export class Engine {
     const { position, pageYears } = common;
     return pageYears.flatMap((year, page) => {
       const lastYear = pageYears[page + 1] ?? this.years - 1;
-      return year + this.firstYear <= to && lastYear + this.firstYear >= from ? [`common/${position}-${page}.json`] : [];
+      return year + this.firstYear <= to && lastYear + this.firstYear >= from
+        ? [`common/${position}-${page}.json`]
+        : [];
     });
   }
 
-  private async *gamesWithWord(word: string, texts: Set<string>, from: number, to: number): AsyncGenerator<Game> {
+  private async *gamesWithWord(
+    word: string,
+    texts: Set<string>,
+    from: number,
+    to: number,
+  ): AsyncGenerator<Game> {
     for (const path of this.nameFiles(word, from, to)) {
       const games = await this.cached(path, (block: NameBlock) => {
         const days = fromGaps(block.days);
@@ -388,7 +439,11 @@ export class Engine {
       for (const { phrases, ...game } of games) {
         const year = Number(game.releaseDate.slice(0, 4));
         if (year >= from && year <= to) {
-          if (ngramsOf(phrases ?? tokenizePhrases(game.name)).some((tokens) => texts.has(tokens.join(' ')))) {
+          if (
+            ngramsOf(phrases ?? tokenizePhrases(game.name)).some((tokens) =>
+              texts.has(tokens.join(' ')),
+            )
+          ) {
             yield game;
           }
         }
@@ -399,7 +454,9 @@ export class Engine {
   /** Yields the games containing any of the n-grams, oldest first, loading files only as they are needed. */
   async *listGames(texts: string[], from: number, to: number): AsyncGenerator<Game> {
     const byWord = Map.groupBy(texts, (text) => fold(this.rarestWord(text.split(' '))));
-    const sources = [...byWord].map(([word, list]) => this.gamesWithWord(word, new Set(list), from, to));
+    const sources = [...byWord].map(([word, list]) =>
+      this.gamesWithWord(word, new Set(list), from, to),
+    );
     const heads = await Promise.all(sources.map((source) => source.next()));
     for (;;) {
       let next: Game | null = null;

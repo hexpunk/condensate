@@ -8,7 +8,10 @@ export type Expr =
 
 export class QueryError extends Error {}
 
-type Lexeme = { kind: 'op'; value: string } | { kind: 'text'; value: string } | { kind: 'literal'; value: string };
+type Lexeme =
+  | { kind: 'op'; value: string }
+  | { kind: 'text'; value: string }
+  | { kind: 'literal'; value: string };
 
 const POS_TAG = /(^|[^_])_(NOUN|PROPN|VERB|ADJ|ADV|PRON|DET|ADP|NUM|CONJ|PRT|ROOT|START|END)_?$/;
 
@@ -31,7 +34,9 @@ export function splitQuery(content: string): string[] {
     current += char;
   }
   terms.push(current);
-  return [...new Set(terms.map((term) => term.trim().replace(/\s+/g, ' ')).filter((term) => term !== ''))];
+  return [
+    ...new Set(terms.map((term) => term.trim().replace(/\s+/g, ' ')).filter((term) => term !== '')),
+  ];
 }
 
 function lex(term: string): Lexeme[] {
@@ -107,7 +112,9 @@ class Parser {
 
   numberAt(position: number): number | null {
     const lexeme = this.lexemes[position];
-    return lexeme?.kind === 'text' && /^\d*\.?\d+$/.test(lexeme.value) ? Number(lexeme.value) : null;
+    return lexeme?.kind === 'text' && /^\d*\.?\d+$/.test(lexeme.value)
+      ? Number(lexeme.value)
+      : null;
   }
 
   atom(): Expr {
@@ -149,7 +156,10 @@ class Parser {
           }
           inflect = tokens.length - 1;
         }
-      } else if (this.op() === '*' && !(tokens.length > 0 && this.numberAt(this.position + 1) !== null)) {
+      } else if (
+        this.op() === '*' &&
+        !(tokens.length > 0 && this.numberAt(this.position + 1) !== null)
+      ) {
         // After a word, "* 1000" is multiplication. Any other * is a wildcard.
         tokens.push(null);
       } else {

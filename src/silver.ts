@@ -35,7 +35,11 @@ export function releaseDate(release: SteamRelease, now: number): string | null {
 }
 
 /** Fills an empty database with the 1-gram and 2-gram tables. */
-export function buildSilver(db: DatabaseSync, source: Iterable<SourceGame>, crawledAt: number): void {
+export function buildSilver(
+  db: DatabaseSync,
+  source: Iterable<SourceGame>,
+  crawledAt: number,
+): void {
   db.exec(`
     CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
     CREATE TABLE game (
@@ -123,7 +127,9 @@ function main(): void {
   }
   const bronze = new DatabaseSync(BRONZE_PATH, { readOnly: true });
   const crawl = bronze.prepare('SELECT MAX(started_at) AS at FROM crawl').get() as { at: number };
-  const rows = bronze.prepare('SELECT app_id, name, release_json FROM app ORDER BY app_id').all() as {
+  const rows = bronze
+    .prepare('SELECT app_id, name, release_json FROM app ORDER BY app_id')
+    .all() as {
     app_id: number;
     name: string;
     release_json: string;

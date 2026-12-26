@@ -1,6 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { DIST_DIR, GOLD_DIR, WEB_DIR } from './paths.ts';
 
@@ -22,7 +31,9 @@ if (!existsSync(join(GOLD_DIR, 'manifest.json'))) {
 rmSync(DIST_DIR, { recursive: true, force: true });
 const compiled = join(DIST_DIR, 'compiled');
 mkdirSync(compiled, { recursive: true });
-execFileSync('npx', ['tsc', '--project', join(WEB_DIR, 'tsconfig.json'), '--outDir', compiled], { stdio: 'inherit' });
+execFileSync('npx', ['tsc', '--project', join(WEB_DIR, 'tsconfig.json'), '--outDir', compiled], {
+  stdio: 'inherit',
+});
 cpSync(join(WEB_DIR, 'style.css'), join(compiled, 'style.css'));
 
 const assets = `assets/${hashFolder(compiled)}`;
@@ -31,7 +42,10 @@ mkdirSync(join(DIST_DIR, 'assets'));
 renameSync(compiled, join(DIST_DIR, assets));
 cpSync(GOLD_DIR, join(DIST_DIR, data), { recursive: true });
 const html = readFileSync(join(WEB_DIR, 'index.html'), 'utf8');
-writeFileSync(join(DIST_DIR, 'index.html'), html.replaceAll('%ASSETS%', assets).replaceAll('%DATA%', data));
+writeFileSync(
+  join(DIST_DIR, 'index.html'),
+  html.replaceAll('%ASSETS%', assets).replaceAll('%DATA%', data),
+);
 
 // Read by Cloudflare Pages and Netlify. Other hosts need the same rule set up their own way.
 const forever = '  Cache-Control: public, max-age=31536000, immutable';

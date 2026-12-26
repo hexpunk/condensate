@@ -31,7 +31,13 @@ export function isDashed(slot) {
 /** @param {number} slot */
 export function swatch(slot) {
   const svg = svgElement('svg', { class: 'swatch', viewBox: '0 0 18 4', 'aria-hidden': 'true' });
-  const line = svgElement('line', { x1: 0, x2: 18, y1: 2, y2: 2, class: isDashed(slot) ? 'key dashed' : 'key' });
+  const line = svgElement('line', {
+    x1: 0,
+    x2: 18,
+    y1: 2,
+    y2: 2,
+    class: isDashed(slot) ? 'key dashed' : 'key',
+  });
   line.style.stroke = seriesColor(slot);
   svg.append(line);
   return svg;
@@ -54,7 +60,8 @@ export function formatShare(value) {
   }
   const percent = value * 100;
   const size = Math.abs(percent);
-  const digits = size === 0 || size >= 100 ? 0 : Math.min(6, Math.max(1, 2 - Math.floor(Math.log10(size))));
+  const digits =
+    size === 0 || size >= 100 ? 0 : Math.min(6, Math.max(1, 2 - Math.floor(Math.log10(size))));
   return `${percent.toFixed(digits)}%`;
 }
 
@@ -164,7 +171,10 @@ export class Chart {
     const low = marks[0] ?? 0;
     const high = marks.at(-1) ?? 1;
     /** @param {number} i */
-    const x = (i) => (years === 1 ? (plot.left + plot.right) / 2 : plot.left + (i / (years - 1)) * (plot.right - plot.left));
+    const x = (i) =>
+      years === 1
+        ? (plot.left + plot.right) / 2
+        : plot.left + (i / (years - 1)) * (plot.right - plot.left);
     /** @param {number} value */
     const y = (value) => plot.bottom - ((value - low) / (high - low)) * (plot.bottom - plot.top);
 
@@ -179,7 +189,16 @@ export class Chart {
     for (const mark of marks) {
       const label = svgElement('text', { x: plot.left - 8, y: y(mark) + 4, 'text-anchor': 'end' });
       label.textContent = `${(mark * 100).toFixed(digits)}%`;
-      svg.append(svgElement('line', { class: 'gridline', x1: plot.left, x2: plot.right, y1: y(mark), y2: y(mark) }), label);
+      svg.append(
+        svgElement('line', {
+          class: 'gridline',
+          x1: plot.left,
+          x2: plot.right,
+          y1: y(mark),
+          y2: y(mark),
+        }),
+        label,
+      );
     }
     const every = Math.max(1, Math.ceil(years / Math.max(2, (plot.right - plot.left) / 60)));
     for (let i = 0; i < years; i += every) {
@@ -187,7 +206,12 @@ export class Chart {
       label.textContent = String(this.yearStart + i);
       svg.append(label);
     }
-    const crosshair = svgElement('line', { class: 'crosshair', y1: plot.top, y2: plot.bottom, visibility: 'hidden' });
+    const crosshair = svgElement('line', {
+      class: 'crosshair',
+      y1: plot.top,
+      y2: plot.bottom,
+      visibility: 'hidden',
+    });
     svg.append(crosshair);
 
     this.groups = new Map();
@@ -208,7 +232,10 @@ export class Chart {
         }
         pen = 'L';
       });
-      const stroke = svgElement('path', { d: path, class: isDashed(line.slot) ? 'series-line dashed' : 'series-line' });
+      const stroke = svgElement('path', {
+        d: path,
+        class: isDashed(line.slot) ? 'series-line dashed' : 'series-line',
+      });
       stroke.style.stroke = seriesColor(line.slot);
       group.append(stroke);
       svg.append(group);
@@ -225,11 +252,18 @@ export class Chart {
     spread(labels, plot.top, plot.bottom);
     for (const { line, y: labelY } of labels) {
       const group = svgElement('g', {});
-      const key = svgElement('line', { class: 'key', x1: plot.right + 6, x2: plot.right + 16, y1: labelY, y2: labelY });
+      const key = svgElement('line', {
+        class: 'key',
+        x1: plot.right + 6,
+        x2: plot.right + 16,
+        y1: labelY,
+        y2: labelY,
+      });
       key.style.stroke = seriesColor(line.slot);
       const text = svgElement('text', { class: 'end-label', x: plot.right + 21, y: labelY + 4 });
       const room = Math.floor((right - 24) / 7.2);
-      text.textContent = line.label.length > room ? `${line.label.slice(0, room - 1)}…` : line.label;
+      text.textContent =
+        line.label.length > room ? `${line.label.slice(0, room - 1)}…` : line.label;
       group.append(key, text);
       group.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -275,7 +309,8 @@ export class Chart {
       if (px < plot.left - 10 || px > plot.right + 5) {
         return { index: null, nearest: null };
       }
-      const position = years === 1 ? 0 : ((px - plot.left) / (plot.right - plot.left)) * (years - 1);
+      const position =
+        years === 1 ? 0 : ((px - plot.left) / (plot.right - plot.left)) * (years - 1);
       const clamped = Math.min(years - 1, Math.max(0, position));
       const before = Math.floor(clamped);
       const after = Math.min(years - 1, before + 1);
@@ -329,7 +364,13 @@ export class Chart {
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         const move = event.key === 'ArrowRight' ? 1 : -1;
-        showYear(this.cursor === null ? (move === 1 ? 0 : years - 1) : Math.min(years - 1, Math.max(0, this.cursor + move)));
+        showYear(
+          this.cursor === null
+            ? move === 1
+              ? 0
+              : years - 1
+            : Math.min(years - 1, Math.max(0, this.cursor + move)),
+        );
       }
     });
     svg.addEventListener('blur', () => {
@@ -364,7 +405,9 @@ export class Chart {
     const heading = document.createElement('div');
     heading.textContent = String(this.yearStart + index);
     const shown = this.lines
-      .filter((line) => this.focused.size === 0 || this.focused.has(line.id) || line.id === this.active)
+      .filter(
+        (line) => this.focused.size === 0 || this.focused.has(line.id) || line.id === this.active,
+      )
       .sort((a, b) => (b.values[index] ?? -Infinity) - (a.values[index] ?? -Infinity));
     const rows = shown.slice(0, MAX_TOOLTIP_ROWS).map((line) => {
       const row = document.createElement('div');

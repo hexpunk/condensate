@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Condensate: Steam game name n-grams</title>
-    <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="%ASSETS%/style.css">
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="%ASSETS%/style.css" />
     <script type="module" src="%ASSETS%/app.js"></script>
   </head>
   <body data-gold="%DATA%">
@@ -17,26 +17,42 @@
     <main>
       <form id="form" inert>
         <div class="search">
-          <input id="content" type="search" aria-label="Phrases, separated by commas" autocomplete="off"
-            spellcheck="false" autocapitalize="off" placeholder="Phrases, separated by commas">
+          <input
+            id="content"
+            type="search"
+            aria-label="Phrases, separated by commas"
+            autocomplete="off"
+            spellcheck="false"
+            autocapitalize="off"
+            placeholder="Phrases, separated by commas"
+          />
           <button type="submit">Search</button>
         </div>
         <div class="controls">
           <span class="years">
-            <label>From <input id="year-start" type="number" required></label>
-            <label>to <input id="year-end" type="number" required></label>
+            <label>From <input id="year-start" type="number" required /></label>
+            <label>to <input id="year-end" type="number" required /></label>
           </span>
-          <label><input id="case-insensitive" type="checkbox"> Case-insensitive</label>
-          <label>Smoothing <select id="smoothing"></select></label>
+          <label><input id="case-insensitive" type="checkbox" /> Case-insensitive</label>
+          <label
+            >Smoothing
+            <select id="smoothing"></select
+          ></label>
           <details class="help">
             <summary>Search tips</summary>
             <dl>
-              <dt>Zombie, Escape Room</dt><dd>Compare words and two-word phrases</dd>
-              <dt>* Simulator</dt><dd>The ten most common words in that position</dd>
-              <dt>Craft_INF</dt><dd>Craft, Crafts, Crafted, Crafting</dd>
-              <dt>(Cat + Cats)</dt><dd>Add n-grams together. Also <code>-</code> and <code>/</code></dd>
-              <dt>(Goat * 10), Dog</dt><dd>Scale one line to compare it with another</dd>
-              <dt>[and/or]</dt><dd>Search symbols as text, not as operators</dd>
+              <dt>Zombie, Escape Room</dt>
+              <dd>Compare words and two-word phrases</dd>
+              <dt>* Simulator</dt>
+              <dd>The ten most common words in that position</dd>
+              <dt>Craft_INF</dt>
+              <dd>Craft, Crafts, Crafted, Crafting</dd>
+              <dt>(Cat + Cats)</dt>
+              <dd>Add n-grams together. Also <code>-</code> and <code>/</code></dd>
+              <dt>(Goat * 10), Dog</dt>
+              <dd>Scale one line to compare it with another</dd>
+              <dt>[and/or]</dt>
+              <dd>Search symbols as text, not as operators</dd>
             </dl>
           </details>
         </div>
@@ -44,7 +60,10 @@
       <div id="notices" role="status"><p>Loading…</p></div>
       <section id="results" hidden>
         <div id="chart"></div>
-        <p class="hint">Click a line to focus it and double-click to reset. Right-click a combined line to split or merge it.</p>
+        <p class="hint">
+          Click a line to focus it and double-click to reset. Right-click a combined line to split
+          or merge it.
+        </p>
         <h2>Games by release date</h2>
         <ul id="terms"></ul>
         <details id="table-view">

@@ -47,7 +47,9 @@ export function tokenizePhrases(text: string): string[][] {
 export function ngramsOf(phrases: string[][]): string[][] {
   return phrases.flatMap((phrase) =>
     phrase.flatMap((_, i) =>
-      Array.from({ length: Math.min(MAX_N, phrase.length - i) }, (_, extra) => phrase.slice(i, i + extra + 1)),
+      Array.from({ length: Math.min(MAX_N, phrase.length - i) }, (_, extra) =>
+        phrase.slice(i, i + extra + 1),
+      ),
     ),
   );
 }

@@ -64,8 +64,12 @@ function topWords(unigrams: Ngram[], years: number): Ngram[] {
 
 /** Packs the silver tables into the files the page loads, keyed by path. */
 export function buildGold(silver: DatabaseSync): Map<string, Manifest | ChartShard | NameBlock> {
-  const meta = silver.prepare("SELECT value FROM meta WHERE key = 'crawled_at'").get() as { value: string };
-  const games = silver.prepare('SELECT * FROM game ORDER BY release_date, app_id').all() as unknown as Game[];
+  const meta = silver.prepare("SELECT value FROM meta WHERE key = 'crawled_at'").get() as {
+    value: string;
+  };
+  const games = silver
+    .prepare('SELECT * FROM game ORDER BY release_date, app_id')
+    .all() as unknown as Game[];
   const firstYear = games[0]?.year;
   const lastYear = games.at(-1)?.year;
   if (firstYear === undefined || lastYear === undefined) {
@@ -85,7 +89,11 @@ export function buildGold(silver: DatabaseSync): Map<string, Manifest | ChartSha
   }
   const positions = new Map(games.map((game, i) => [game.app_id, i]));
   for (const row of silver.prepare('SELECT * FROM ngram_game').iterate()) {
-    const { ngram_id, app_id, occurrences } = row as { ngram_id: number; app_id: number; occurrences: number };
+    const { ngram_id, app_id, occurrences } = row as {
+      ngram_id: number;
+      app_id: number;
+      occurrences: number;
+    };
     const ngram = ngrams.get(ngram_id);
     const game = positions.get(app_id);
     if (ngram && game !== undefined) {
@@ -177,7 +185,10 @@ export function buildGold(silver: DatabaseSync): Map<string, Manifest | ChartSha
     }
     const pageYears = [];
     for (let start = 0; start < list.length; start += PAGE_GAMES) {
-      files.set(`common/${common.length}-${pageYears.length}.json`, nameBlock(list.slice(start, start + PAGE_GAMES)));
+      files.set(
+        `common/${common.length}-${pageYears.length}.json`,
+        nameBlock(list.slice(start, start + PAGE_GAMES)),
+      );
       pageYears.push(yearOf(list[start] ?? 0));
     }
     common.push([word, list.length, pageYears]);
@@ -226,7 +237,9 @@ function main(): void {
     writeFileSync(path, json);
     bytes += Buffer.byteLength(json);
   }
-  console.log(`Wrote ${files.size} files to ${GOLD_DIR}: ${(bytes / 1e6).toFixed(1)} MB before compression`);
+  console.log(
+    `Wrote ${files.size} files to ${GOLD_DIR}: ${(bytes / 1e6).toFixed(1)} MB before compression`,
+  );
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

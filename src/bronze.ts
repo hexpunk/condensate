@@ -14,7 +14,9 @@ const { total, games } = await fetchAllGames((fetched, all) => {
     process.stdout.write(`\rFetched ${fetched.toLocaleString()} of ${all.toLocaleString()} games`);
   }
 });
-console.log(`\nSteam lists ${total.toLocaleString()} games; received ${games.length.toLocaleString()}.`);
+console.log(
+  `\nSteam lists ${total.toLocaleString()} games; received ${games.length.toLocaleString()}.`,
+);
 if (games.length < total * MIN_COMPLETENESS) {
   throw new Error('The crawl is incomplete, so the existing bronze data was left alone.');
 }

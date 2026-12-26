@@ -43,16 +43,31 @@ const { engine, manifest } = build([
   [6, 'Goat Future', '2030-01-01'],
   [7, '', '2021-01-01'],
 ]);
-const options: QueryOptions = { yearStart: 2020, yearEnd: 2022, smoothing: 0, caseInsensitive: false };
-const find = (content: string, extra: Partial<QueryOptions> = {}) => engine.search(content, { ...options, ...extra });
-const first = async (content: string, extra: Partial<QueryOptions> = {}) => (await find(content, extra)).series[0];
+const options: QueryOptions = {
+  yearStart: 2020,
+  yearEnd: 2022,
+  smoothing: 0,
+  caseInsensitive: false,
+};
+const find = (content: string, extra: Partial<QueryOptions> = {}) =>
+  engine.search(content, { ...options, ...extra });
+const first = async (content: string, extra: Partial<QueryOptions> = {}) =>
+  (await find(content, extra)).series[0];
 
-async function appIds(from: Engine, texts: string[], start: number, end: number): Promise<number[]> {
+async function appIds(
+  from: Engine,
+  texts: string[],
+  start: number,
+  end: number,
+): Promise<number[]> {
   return (await Array.fromAsync(from.listGames(texts, start, end))).map((game) => game.appId);
 }
 
 test('uses the Pacific date and skips unreleased games', () => {
-  assert.equal(releaseDate({ steam_release_date: Date.parse('2019-07-27T06:28:00Z') / 1000 }, NOW), '2019-07-26');
+  assert.equal(
+    releaseDate({ steam_release_date: Date.parse('2019-07-27T06:28:00Z') / 1000 }, NOW),
+    '2019-07-26',
+  );
   assert.equal(releaseDate({ steam_release_date: NOW + 9 }, NOW), null);
   assert.equal(releaseDate({}, NOW), null);
   assert.equal(manifest.gameCount, 4);
@@ -75,7 +90,10 @@ test('sums case variants', async () => {
   assert.deepEqual(all?.values, [3 / 4, 0, 1 / 2]);
   assert.deepEqual(all?.games, [2, 0, 1]);
   assert.equal(all?.gamesExact, true);
-  assert.deepEqual(all?.children.map((child) => child.label), ['GOAT', 'Goat']);
+  assert.deepEqual(
+    all?.children.map((child) => child.label),
+    ['GOAT', 'Goat'],
+  );
 });
 
 test('counts a game with two capitalizations once', async () => {
@@ -113,7 +131,10 @@ test('smooths with a window cut off at the edges', () => {
 });
 
 test('smooths only with the chosen years', async () => {
-  assert.deepEqual((await first('Goat', { yearStart: 2021, smoothing: 1 }))?.values, [1 / 4, 1 / 4]);
+  assert.deepEqual((await first('Goat', { yearStart: 2021, smoothing: 1 }))?.values, [
+    1 / 4,
+    1 / 4,
+  ]);
 });
 
 test('lists games in release order', async () => {
@@ -125,7 +146,11 @@ test('lists games in release order', async () => {
 test('loads the games of a common word a page at a time', async () => {
   const count = PAGE_GAMES * 2 + 5;
   const { engine: large, loaded } = build([
-    ...Array.from({ length: count }, (_, i): [number, string, string] => [i + 1, 'The Game', `${2018 + Math.floor(i / PAGE_GAMES)}-06-01`]),
+    ...Array.from({ length: count }, (_, i): [number, string, string] => [
+      i + 1,
+      'The Game',
+      `${2018 + Math.floor(i / PAGE_GAMES)}-06-01`,
+    ]),
     [9000, 'The Goat', '2020-07-01'],
   ]);
   assert.equal((await large.listGames(['The Game'], 2018, 2020).next()).value.appId, 1);
@@ -151,7 +176,10 @@ test('tries again after a file fails to load', async () => {
 
 test('handles words that are also object properties', async () => {
   const { engine: odd } = build([[1, 'constructor', '2020-01-02']]);
-  assert.deepEqual((await odd.search('constructor', { ...options, yearEnd: 2020 })).series[0]?.games, [1]);
+  assert.deepEqual(
+    (await odd.search('constructor', { ...options, yearEnd: 2020 })).series[0]?.games,
+    [1],
+  );
 });
 
 test('reports missing and invalid terms without losing the rest', async () => {

@@ -43,10 +43,22 @@ const IRREGULAR = [
   ['woman', 'women'],
   ['write', 'writes', 'wrote', 'written', 'writing'],
 ];
-const IRREGULAR_BY_FORM = new Map(IRREGULAR.flatMap((forms) => forms.map((form) => [form, forms] as const)));
+const IRREGULAR_BY_FORM = new Map(
+  IRREGULAR.flatMap((forms) => forms.map((form) => [form, forms] as const)),
+);
 
 /** Words that look inflected but aren't. */
-const BASE_WORDS = new Set(['during', 'evening', 'morning', 'news', 'nothing', 'something', 'anything', 'everything', 'wedding']);
+const BASE_WORDS = new Set([
+  'during',
+  'evening',
+  'morning',
+  'news',
+  'nothing',
+  'something',
+  'anything',
+  'everything',
+  'wedding',
+]);
 
 function regularForms(lemma: string): string[] {
   const forms = [lemma];
@@ -87,7 +99,9 @@ function possibleLemmas(word: string): string[] {
       add('s', '');
     }
   }
-  return stems.filter((stem) => stem.length >= 3 && /[aeiouy]/.test(stem) && regularForms(stem).includes(word));
+  return stems.filter(
+    (stem) => stem.length >= 3 && /[aeiouy]/.test(stem) && regularForms(stem).includes(word),
+  );
 }
 
 /**

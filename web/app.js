@@ -111,7 +111,9 @@ function fillForm() {
   yearEndInput.value = String(state.yearEnd);
   caseInput.checked = state.caseInsensitive;
   const choices = [...new Set([...SMOOTHING_CHOICES, state.smoothing])].sort((a, b) => a - b);
-  smoothingInput.replaceChildren(...choices.map((choice) => new Option(String(choice), String(choice))));
+  smoothingInput.replaceChildren(
+    ...choices.map((choice) => new Option(String(choice), String(choice))),
+  );
   smoothingInput.value = String(state.smoothing);
 }
 
@@ -134,10 +136,14 @@ async function load() {
     shownYears = { start: state.yearStart, end: state.yearEnd };
     // As on Google's viewer, wildcards and inflections start split and case variants start merged.
     expanded = new Set(
-      series.filter((item) => item.type === 'wildcard' || item.type === 'inflection').map((item) => item.term),
+      series
+        .filter((item) => item.type === 'wildcard' || item.type === 'inflection')
+        .map((item) => item.term),
     );
     results.hidden = series.length === 0;
-    showNotices(state.content === '' ? ['Enter a word or a two-word phrase to search for.'] : found.notices);
+    showNotices(
+      state.content === '' ? ['Enter a word or a two-word phrase to search for.'] : found.notices,
+    );
     render();
   } catch (error) {
     if (search !== latestSearch) {
@@ -153,17 +159,19 @@ async function load() {
 /** Every line, merged or split, with a fixed colour slot. @returns {Entry[]} */
 function entries() {
   let slot = 0;
-  return series.flatMap(/** @returns {Entry[]} */ (item) => {
-    if (!expanded.has(item.term)) {
-      return [{ series: item, id: item.term, slot: slot++, parent: null }];
-    }
-    return item.children.map((child) => ({
-      series: child,
-      id: `${item.term}\n${child.term}`,
-      slot: slot++,
-      parent: item.term,
-    }));
-  });
+  return series.flatMap(
+    /** @returns {Entry[]} */ (item) => {
+      if (!expanded.has(item.term)) {
+        return [{ series: item, id: item.term, slot: slot++, parent: null }];
+      }
+      return item.children.map((child) => ({
+        series: child,
+        id: `${item.term}\n${child.term}`,
+        slot: slot++,
+        parent: item.term,
+      }));
+    },
+  );
 }
 
 /** Splits a combined line, or merges the parts back. @param {string} id */
@@ -200,7 +208,11 @@ function render() {
       }
     }
     previousParent = entry.parent;
-    const row = termRow(entry.series, entry.slot, entry.series.children.length > 0 ? 'Split' : null);
+    const row = termRow(
+      entry.series,
+      entry.slot,
+      entry.series.children.length > 0 ? 'Split' : null,
+    );
     row.classList.toggle('child', entry.parent !== null);
     rows.push(row);
   }
@@ -284,7 +296,14 @@ function termRow(item, slot, toggleLabel) {
   if (total === 0) {
     chips.append(make('span', 'hint', 'No games in these years'));
   } else {
-    addChip(item.gamesExact || total === 1 ? `All ${total.toLocaleString()}` : `All (up to ${total.toLocaleString()})`, shownYears.start, shownYears.end, total);
+    addChip(
+      item.gamesExact || total === 1
+        ? `All ${total.toLocaleString()}`
+        : `All (up to ${total.toLocaleString()})`,
+      shownYears.start,
+      shownYears.end,
+      total,
+    );
     if (ranges.length > 1) {
       for (const { from, to, count } of ranges) {
         addChip(from === to ? String(from) : `${from}–${to}`, from, to, count);
@@ -440,7 +459,9 @@ async function start() {
     input.min = String(engine.firstYear);
     input.max = String(engine.lastYear);
   }
-  const date = new Date(manifest.crawledAt * 1000).toLocaleDateString(undefined, { dateStyle: 'long' });
+  const date = new Date(manifest.crawledAt * 1000).toLocaleDateString(undefined, {
+    dateStyle: 'long',
+  });
   byId('footer', HTMLElement).textContent =
     `${manifest.gameCount.toLocaleString()} released games from the Steam store, as of ${date}. ` +
     'Not affiliated with Valve or Google.';

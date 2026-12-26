@@ -55,14 +55,20 @@ async function fetchPage(start: number): Promise<{ total: number; games: SteamGa
         if (total !== undefined && (items.length > 0 || start >= total)) {
           const games = items
             .filter((item) => item.success === 1)
-            .map((item) => ({ appid: item.appid, name: item.name ?? '', release: item.release ?? {} }));
+            .map((item) => ({
+              appid: item.appid,
+              name: item.name ?? '',
+              release: item.release ?? {},
+            }));
           return { total, games };
         }
         problem = 'an incomplete response';
       } else {
         problem = `HTTP ${res.status}`;
         if (res.status !== 429 && res.status < 500) {
-          throw new Error(`Steam rejected the request at offset ${start}: ${problem}`, { cause: 'fatal' });
+          throw new Error(`Steam rejected the request at offset ${start}: ${problem}`, {
+            cause: 'fatal',
+          });
         }
       }
     } catch (error) {
