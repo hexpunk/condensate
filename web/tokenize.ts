@@ -27,6 +27,8 @@ const WORD_OR_SEPARATOR =
   /(?<acronym>(?:\p{L}\.)+\p{L}(?![\p{L}\p{M}\p{N}]))|(?<word>(?:(?<![\p{L}\p{M}\p{N}])(?:[Rr][Ee][:;])+)?[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:(?:'|(?<=\p{N})[.,:](?=\p{N}))[\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*)|(?<and>&)|(?<separator>[;|/\\()[\]{}<>~•·・–—―「」『』【】〜《》〈〉⟨⟩〔〕〖〗]|(?<=\s)[-‐]|[-‐](?=\s))/u;
 const LEXER = new RegExp(`${SMILEY.source}|${WORD_OR_SEPARATOR.source}`, 'gu');
 
+/** Words start with a letter or digit. */
+const WORD_START = /^[\p{L}\p{N}]/u;
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
 
@@ -86,9 +88,13 @@ export function tokenizePhrases(text: string): string[][] {
     if (groups['separator'] !== undefined) {
       phrases.push([]);
     } else if (UNSPACED_SCRIPT.test(match[0])) {
-      const words = [...segmenter.segment(match[0])].filter((part) => part.isWordLike);
-      // Alone, a mark like 々 isn't word-like, though it is one inside a name such as 神々の.
-      phrases.at(-1)?.push(...(words.length > 0 ? words.map((part) => part.segment) : [match[0]]));
+      // Words are kept by the same rule as elsewhere, not by the segmenter's isWordLike, which only
+      // calls 々 a word after a kanji, so it would drop the one in "A々".
+      for (const { segment } of segmenter.segment(match[0])) {
+        if (WORD_START.test(segment)) {
+          phrases.at(-1)?.push(segment);
+        }
+      }
     } else {
       phrases.at(-1)?.push(match[0]);
     }

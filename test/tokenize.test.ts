@@ -31,6 +31,14 @@ const cases: [string, string[][]][] = [
   ['INFECT½', [['INFECT½']]],
   ['Monkey Island 2½', [['Monkey', 'Island', '2½']]],
   ['东方 Project', [['东方', 'Project']]],
+  // 々 repeats the character before it, so it's a word wherever it is, though the segmenter only
+  // calls it one after another kanji.
+  ['神々の', [['神', '々', 'の']]],
+  ['人々', [['人々']]],
+  ['々', [['々']]],
+  ['A々', [['A', '々']]],
+  ['々RPG', [['々', 'RPG']]],
+  ['Re:々', [['Re', '々']]],
   ['!!!', []],
   ['✈️Velocity Wings✈️', [['Velocity', 'Wings']]],
   ['Road 96 🛣️', [['Road', '96']]],
