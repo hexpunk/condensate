@@ -91,7 +91,8 @@ them 10 to 20% smaller.
 
 | Files | Contents | Loaded | Size |
 |---|---|---|---|
-| `manifest.json` | Yearly totals and the list of common words | Every visit | 3 KB |
+| `manifest.json` | Yearly totals and the number of games | Built into `index.html` | Under 1 KB |
+| `common.json` | The list of common words | With the first two-word search or game list | 2 KB |
 | `top.json` | Yearly counts for a bare `*` | When searching for `*` | 3 KB |
 | `chart/1/` (1,024 files) | Yearly counts for every 1-gram | When searching for one word | 1 KB typical |
 | `chart/2/` (1,024 files) | Yearly counts for every 2-gram | When searching for two words | 2 KB typical, 60 KB at most |
@@ -101,7 +102,7 @@ them 10 to 20% smaller.
 - A hash of the lower-cased word picks its file in `chart/` and `names/`.
 - A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
 - **Common words** are those in more than 200 games. Their games are cut into pages of 200 in release order,
-  and the manifest gives the year each page starts.
+  and `common.json` gives the year each page starts.
 - The games for a 2-gram are found by loading its rarer word and picking out the names that match.
 - Some names repeat a word or use two capitalizations of it. `chart/` records those, so game counts for one
   n-gram and for case-insensitive searches are exact.
@@ -114,8 +115,9 @@ them 10 to 20% smaller.
 small plugins for the parts Vite doesn't do itself.
 
 1. Vite bundles and minifies the code in `web/`, and names the files after their contents.
-2. The `gold-data` plugin copies the gold files to `dist/data/<hash>/` and tells the page where they are. The
-   hash is made from their contents, so browsers can keep the files forever and still pick up changes.
+2. The `gold-data` plugin copies the gold files to `dist/data/<hash>/`, and puts that address and the manifest
+   into `index.html`. The hash is made from their contents, so browsers can keep the files forever and still
+   pick up changes.
 3. The `precompress` plugin adds a Brotli copy (`.br`) of every file that gets smaller. The originals stay, for
    clients that don't accept Brotli.
 4. Vite copies `web/public/`, which holds `.htaccess` and `_headers`. They set the compression and caching rules

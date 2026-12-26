@@ -29,8 +29,6 @@ const cases: [string, string[][]][] = [
   ['!!!', []],
 ];
 
-for (const [name, expected] of cases) {
-  test(`tokenizes ${name}`, () => {
-    expect(tokenizePhrases(name)).toStrictEqual(expected);
-  });
-}
+test.each(cases)('tokenizes %s', (name, expected) => {
+  expect(tokenizePhrases(name)).toStrictEqual(expected);
+});

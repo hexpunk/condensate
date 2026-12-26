@@ -4,14 +4,16 @@ import { buildGold } from '../src/gold.ts';
 import { buildSilver, releaseDate } from '../src/silver.ts';
 import { Engine, smooth } from '../web/engine.ts';
 import type { QueryOptions } from '../web/engine.ts';
-import { PAGE_GAMES } from '../web/gold.ts';
+import { COMMON_PATH, MANIFEST_PATH, PAGE_GAMES } from '../web/gold.ts';
 import type { Manifest } from '../web/gold.ts';
 
 const at = (date: string) => Date.parse(`${date}T20:00:00Z`) / 1000;
 const NOW = at('2024-01-01');
 
-/** Builds an engine, and records which files it loads. */
-function build(games: [appId: number, name: string, date: string, soon?: boolean][]) {
+type GameRow = [appId: number, name: string, date: string, soon?: boolean];
+
+/** Builds an engine, and records which files it loads, besides the list of common words. */
+function build(games: GameRow[]) {
   const db = new DatabaseSync(':memory:');
   buildSilver(
     db,
@@ -24,9 +26,11 @@ function build(games: [appId: number, name: string, date: string, soon?: boolean
   );
   const files = buildGold(db);
   const loaded: string[] = [];
-  const manifest = files.get('manifest.json') as Manifest;
+  const manifest = files.get(MANIFEST_PATH) as Manifest;
   const engine = new Engine(manifest, async (path) => {
-    loaded.push(path);
+    if (path !== COMMON_PATH) {
+      loaded.push(path);
+    }
     expect(files.has(path), `${path} exists`).toBe(true);
     return JSON.parse(JSON.stringify(files.get(path)));
   });
@@ -141,19 +145,19 @@ test('lists games in release order', async () => {
 
 test('loads the games of a common word a page at a time', async () => {
   const count = PAGE_GAMES * 2 + 5;
-  const games = [
-    ...Array.from({ length: count }, (_, i): [number, string, string] => [
+  const games: GameRow[] = [
+    ...Array.from({ length: count }, (_, i): GameRow => [
       i + 1,
       'The Game',
       `${2018 + Math.floor(i / PAGE_GAMES)}-06-01`,
     ]),
-    [9000, 'The Goat', '2020-07-01'] satisfies [number, string, string],
+    [9000, 'The Goat', '2020-07-01'],
   ];
   const { engine: large, loaded } = build(games);
   expect((await large.listGames(['The Game'], [2018, 2019, 2020]).next()).value.appId).toBe(1);
-  expect(loaded.length).toBe(1);
-  expect((await appIds(large, ['The Game'], 2018, 2020)).length).toBe(count);
-  expect(loaded.length).toBe(3);
+  expect(loaded).toHaveLength(1);
+  expect(await appIds(large, ['The Game'], 2018, 2020)).toHaveLength(count);
+  expect(loaded).toHaveLength(3);
   const { engine: fresh, loaded: freshLoads } = build(games);
   await fresh.listGames(['The Game'], [2018, 2020], true).next();
   expect(freshLoads.map((path) => path.split('-')[1])).toStrictEqual([
@@ -163,7 +167,7 @@ test('loads the games of a common word a page at a time', async () => {
   ]);
   expect(await appIds(large, ['The Game'], 2020, 2020)).toStrictEqual([401, 402, 403, 404, 405]);
   expect(await appIds(large, ['The Goat'], 2018, 2020)).toStrictEqual([9000]);
-  expect(loaded.at(-1) ?? '').toMatch(/^names\//);
+  expect(loaded.at(-1)).toMatch(/^names\//);
 });
 
 test('tries again after a file fails to load', async () => {
@@ -188,12 +192,12 @@ test('handles words that are also object properties', async () => {
 test('loads only 1-gram data for a one-word search', async () => {
   const { engine: small, loaded } = build([[1, 'Goat Farm', '2020-01-02']]);
   await small.search('Goat', { ...options, yearEnd: 2020 });
-  expect(loaded.length).toBe(1);
-  expect(loaded[0] ?? '').toMatch(/^chart\/1\//);
+  expect(loaded).toHaveLength(1);
+  expect(loaded[0]).toMatch(/^chart\/1\//);
 });
 
 test('reports missing and invalid terms without losing the rest', async () => {
   const { series, notices } = await find('Goat, Nope, a b c');
-  expect(series.length).toBe(1);
-  expect(notices.length).toBe(2);
+  expect(series).toHaveLength(1);
+  expect(notices).toHaveLength(2);
 });

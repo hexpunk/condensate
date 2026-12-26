@@ -329,13 +329,8 @@ export class Chart {
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault();
         const move = event.key === 'ArrowRight' ? 1 : -1;
-        showYear(
-          this.cursor === null
-            ? move === 1
-              ? 0
-              : years - 1
-            : Math.min(years - 1, Math.max(0, this.cursor + move)),
-        );
+        const from = this.cursor ?? (move === 1 ? -1 : years);
+        showYear(Math.min(years - 1, Math.max(0, from + move)));
       }
     });
     svg.addEventListener('blur', () => {

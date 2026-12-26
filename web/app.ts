@@ -2,7 +2,6 @@ import { Chart, formatGames, formatShare, swatch } from './chart.ts';
 import { make } from './dom.ts';
 import { Engine, MAX_SMOOTHING, sum } from './engine.ts';
 import type { Game, QueryOptions, Series } from './engine.ts';
-import { MANIFEST_PATH } from './gold.ts';
 import type { Manifest } from './gold.ts';
 
 type State = QueryOptions & { content: string };
@@ -161,12 +160,10 @@ function render(): void {
   );
 
   const rows: HTMLElement[] = [];
-  let previousParent: Series | null = null;
   for (const [slot, { series: item, parent }] of all.entries()) {
-    if (parent && parent !== previousParent) {
+    if (parent && item === parent.children[0]) {
       rows.push(termRow(parent, null, 'Merge'));
     }
-    previousParent = parent;
     const row = termRow(item, slot, item.children.length > 0 ? 'Split' : null);
     row.classList.toggle('child', parent !== null);
     rows.push(row);
@@ -394,7 +391,7 @@ window.addEventListener('popstate', () => {
 });
 
 async function start(): Promise<void> {
-  const manifest = (await loadGold(MANIFEST_PATH)) as Manifest;
+  const manifest = JSON.parse(byId('manifest', HTMLScriptElement).text) as Manifest;
   engine = new Engine(manifest, loadGold);
   for (const input of [yearStartInput, yearEndInput]) {
     input.min = String(engine.firstYear);

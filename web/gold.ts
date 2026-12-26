@@ -1,7 +1,8 @@
 /**
  * The gold files that ship with the page, split so a visitor downloads only what a search needs.
  *
- *   manifest.json           loaded on every visit
+ *   manifest.json           built into index.html
+ *   common.json             the words that have files in common/
  *   top.json                yearly counts for a bare * search
  *   chart/<n>/<shard>.json  yearly counts of n-grams of length n containing the words whose hash is <shard>
  *   names/<shard>.json      the games containing those words, except common words
@@ -26,7 +27,7 @@ export interface ChartShard {
   foldedRepeats: Record<string, YearCounts>;
 }
 
-/** A word in more than PAGE_GAMES games. Its position in Manifest.common names its files. */
+/** A word in more than PAGE_GAMES games. Its position in common.json names its files. */
 export type CommonWord = [folded: string, games: number, firstYearOfEachPage: number[]];
 
 export interface Manifest {
@@ -36,7 +37,6 @@ export interface Manifest {
   gameCount: number;
   /** All occurrences per year, for 1-grams, then 2-grams, and so on. */
   totals: number[][];
-  common: CommonWord[];
 }
 
 /** Games in release order. */
@@ -68,6 +68,9 @@ export function shardOf(word: string): string {
 }
 
 export const MANIFEST_PATH = 'manifest.json';
+
+/** A list of every CommonWord. */
+export const COMMON_PATH = 'common.json';
 
 /** A ChartShard of every word among the TOP_REPLACEMENTS most common for some range of years. */
 export const TOP_PATH = 'top.json';

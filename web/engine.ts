@@ -1,5 +1,6 @@
 import {
   chartPath,
+  COMMON_PATH,
   commonPath,
   namesPath,
   shardOf,
@@ -8,7 +9,7 @@ import {
   unpackDates,
   unpackYears,
 } from './gold.ts';
-import type { ChartShard, Manifest, NameBlock, YearCounts } from './gold.ts';
+import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './gold.ts';
 import { inflections } from './inflect.ts';
 import { parseTerm, QueryError, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
@@ -72,6 +73,14 @@ interface Evaluated {
   values: (number | null)[];
   /** The n-grams used, one group for each phrase in the expression. */
   groups: Group[];
+}
+
+/** Where the games with a common word are. */
+interface CommonFiles {
+  /** Names its files. */
+  position: number;
+  games: number;
+  pageYears: number[];
 }
 
 type Leaf = Expr & { type: 'ngram' | 'wildcard' };
@@ -163,8 +172,6 @@ export class Engine {
   private readonly load: Loader;
   private readonly years: number;
   private readonly totals: number[][];
-  /** Common words by folded text, with the position that names their files. */
-  private readonly common: Map<string, { position: number; games: number; pageYears: number[] }>;
   private readonly cache = new Map<string, Promise<unknown>>();
 
   constructor(manifest: Manifest, load: Loader) {
@@ -173,12 +180,6 @@ export class Engine {
     this.years = manifest.totals[0]?.length ?? 0;
     this.firstYear = manifest.firstYear;
     this.lastYear = manifest.firstYear + this.years - 1;
-    this.common = new Map(
-      manifest.common.map(([word, games, pageYears], position) => [
-        word,
-        { position, games, pageYears },
-      ]),
-    );
   }
 
   /** Loads and converts a file once. A failed load is forgotten, so it can be tried again. */
@@ -198,15 +199,30 @@ export class Engine {
     return this.cached(path, (raw: ChartShard) => new ChartTable(raw, this.years));
   }
 
-  /** Loads the table holding a phrase, from the smaller of its words' files. */
-  private phraseChart(tokens: string[]): Promise<ChartTable> {
-    return this.chart(chartPath(tokens.length, shardOf(fold(this.rarestWord(tokens)))));
+  /** Common words by folded text. */
+  private common(): Promise<Map<string, CommonFiles>> {
+    return this.cached(
+      COMMON_PATH,
+      (raw: CommonWord[]) =>
+        new Map(
+          raw.map(([word, games, pageYears], position) => [word, { position, games, pageYears }]),
+        ),
+    );
   }
 
   /** The word of a phrase that is in the fewest games, whose files are the smallest. */
-  private rarestWord(tokens: string[]): string {
-    const games = (word: string): number => this.common.get(fold(word))?.games ?? 0;
+  private async rarestWord(tokens: string[]): Promise<string> {
+    if (tokens.length === 1) {
+      return tokens[0] ?? '';
+    }
+    const common = await this.common();
+    const games = (word: string): number => common.get(fold(word))?.games ?? 0;
     return tokens.reduce((best, word) => (games(word) < games(best) ? word : best));
+  }
+
+  /** Loads the table holding a phrase, from the smaller of its words' files. */
+  private async phraseChart(tokens: string[]): Promise<ChartTable> {
+    return this.chart(chartPath(tokens.length, shardOf(fold(await this.rarestWord(tokens)))));
   }
 
   private async replacements(tokens: (string | null)[], options: QueryOptions): Promise<Ngram[]> {
@@ -215,11 +231,7 @@ export class Engine {
       typeof word === 'string' ? chartPath(tokens.length, shardOf(fold(word))) : TOP_PATH;
     const table = await this.chart(path);
     return table
-      .matching(
-        (found) =>
-          found.length === tokens.length &&
-          tokens.every((token, i) => token === null || token === found[i]),
-      )
+      .matching((found) => tokens.every((token, i) => token === null || token === found[i]))
       .map((ngram) => ({ ngram, count: sum(this.clip(ngram.occurrences, options)) }))
       .filter(({ count }) => count > 0)
       .sort((a, b) => b.count - a.count || byFrequency(a.ngram, b.ngram))
@@ -399,8 +411,8 @@ export class Engine {
   }
 
   /** The files that can hold a word's games from the given years, in release order. */
-  private nameFiles(word: string, years: Set<number>): string[] {
-    const common = this.common.get(word);
+  private async nameFiles(word: string, years: Set<number>): Promise<string[]> {
+    const common = (await this.common()).get(word);
     if (!common) {
       return [namesPath(shardOf(word))];
     }
@@ -432,7 +444,7 @@ export class Engine {
     years: Set<number>,
     loadAll: boolean,
   ): AsyncGenerator<Game> {
-    const files = this.nameFiles(word, years);
+    const files = await this.nameFiles(word, years);
     if (loadAll) {
       await Promise.all(files.map((path) => this.namedGames(path)));
     }
@@ -457,9 +469,13 @@ export class Engine {
    */
   async *listGames(texts: string[], years: number[], loadAll = false): AsyncGenerator<Game> {
     const wanted = new Set(years);
-    const byWord = Map.groupBy(texts, (text) => fold(this.rarestWord(text.split(' '))));
-    const sources = [...byWord].map(([word, list]) =>
-      this.gamesWithWord(word, new Set(list), wanted, loadAll),
+    const byWord = new Map<string, Set<string>>();
+    for (const text of texts) {
+      const word = fold(await this.rarestWord(text.split(' ')));
+      byWord.set(word, (byWord.get(word) ?? new Set()).add(text));
+    }
+    const sources = [...byWord].map(([word, group]) =>
+      this.gamesWithWord(word, group, wanted, loadAll),
     );
     const heads = await Promise.all(sources.map((source) => source.next()));
     for (;;) {

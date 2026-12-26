@@ -27,37 +27,28 @@ function hashFolder(folder: string): string {
   return hash.digest('hex').slice(0, 10);
 }
 
-/** Tells the page where the gold data is, and copies it into the finished site. */
+/** Gives the page the manifest and the address of the other gold files, and copies them into the finished site. */
 function goldData(): Plugin {
   let address = '';
   return {
     name: 'gold-data',
     // Previewing only serves what is already built.
     apply: (_config, { isPreview }) => !isPreview,
-    configResolved({ command }) {
-      if (!existsSync(join(GOLD_DIR, MANIFEST_PATH))) {
+    config(_config, { command }) {
+      const manifest = join(GOLD_DIR, MANIFEST_PATH);
+      if (!existsSync(manifest)) {
         throw new Error('There is no gold data yet. Run `npm run data` first.');
       }
       // The development server can read the files where they are.
       address = command === 'serve' ? `/@fs${GOLD_DIR}` : `data/${hashFolder(GOLD_DIR)}`;
-    },
-    transformIndexHtml: {
-      order: 'post',
-      handler: (html) => ({
-        html: html.replace('%DATA%', address),
-        tags: [
-          {
-            tag: 'link',
-            injectTo: 'head',
-            attrs: {
-              rel: 'preload',
-              as: 'fetch',
-              crossorigin: true,
-              href: `${address}/${MANIFEST_PATH}`,
-            },
-          },
-        ],
-      }),
+      // Vite puts these in place of %DATA% and %MANIFEST% in index.html. Scripts must not use them,
+      // or a data update would make visitors download the scripts again.
+      return {
+        define: {
+          'import.meta.env.DATA': JSON.stringify(address),
+          'import.meta.env.MANIFEST': JSON.stringify(readFileSync(manifest, 'utf8')),
+        },
+      };
     },
     writeBundle() {
       cpSync(GOLD_DIR, join(DIST_DIR, address), { recursive: true });

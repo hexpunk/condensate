@@ -57,7 +57,7 @@ test('inflects in the case of the word given', async () => {
     'zombie',
     'zombies',
   ]);
-  expect((await inflections('HOPPING', frequency)).includes('HOPPED')).toBe(true);
-  expect((await inflections('wolf', frequency)).includes('wolves')).toBe(true);
-  expect((await inflections('King', frequency))[0]).toStrictEqual('King');
+  expect(await inflections('HOPPING', frequency)).toContain('HOPPED');
+  expect(await inflections('wolf', frequency)).toContain('wolves');
+  expect((await inflections('King', frequency))[0]).toBe('King');
 });

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   chartPath,
+  COMMON_PATH,
   commonPath,
   MANIFEST_PATH,
   namesPath,
@@ -18,7 +19,7 @@ import type { ChartShard, CommonWord, Manifest, NameBlock } from '../web/gold.ts
 import { fold, hasUnspacedScript, MAX_N, tokenizePhrases } from '../web/tokenize.ts';
 import { GOLD_DIR, SILVER_PATH } from './paths.ts';
 
-type GoldFile = Manifest | ChartShard | NameBlock;
+type GoldFile = Manifest | CommonWord[] | ChartShard | NameBlock;
 
 interface Game {
   app_id: number;
@@ -210,8 +211,9 @@ export function buildGold(silver: DatabaseSync): Map<string, GoldFile> {
     }
   }
   const unigrams = sorted.filter((ngram) => ngram.n === 1);
+  files.set(COMMON_PATH, common);
   files.set(TOP_PATH, chartShard(topWords(unigrams, years)));
-  files.set(MANIFEST_PATH, { crawledAt, firstYear, gameCount: games.length, totals, common });
+  files.set(MANIFEST_PATH, { crawledAt, firstYear, gameCount: games.length, totals });
   return files;
 }
 

@@ -42,7 +42,7 @@ export function splitQuery(content: string): string[] {
 function lex(term: string): Lexeme[] {
   const lexemes: Lexeme[] = [];
   // A hyphen is only an operator when it stands alone, so "Half-Life" stays a phrase.
-  const pattern = /\[([^\]]*)\]|([()+/*]|(?<=^|[\s)\]])-(?=$|[\s([]))|((?:[^\s()+/*[\]])+)/g;
+  const pattern = /\[([^\]]*)\]|([()+/*]|(?<=^|[\s)\]])-(?=$|[\s([]))|([^\s()+/*[\]]+)/g;
   for (const match of term.matchAll(pattern)) {
     if (match[1] !== undefined) {
       lexemes.push({ kind: 'literal', value: match[1] });

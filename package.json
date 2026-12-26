@@ -15,7 +15,7 @@
     "data": "npm run bronze && npm run refine",
     "update": "npm run data && npm run build",
     "dev": "vite",
-    "build": "vite build",
+    "build": "UV_THREADPOOL_SIZE=16 vite build",
     "start": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc",
