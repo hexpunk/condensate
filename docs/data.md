@@ -46,13 +46,12 @@ date, it had passed when the latest crawl started, and the game isn't marked as 
   For a game that left early access, that is the full release. For an older game that came to Steam
   late, it is the date it arrived on Steam. The raw data also keeps `original_release_date` and
   `original_steam_release_date`, should we want to use them.
-- **Tokens** keep their capitalization. Trademark signs are dropped. Contractions, possessives, decimals
-  and acronyms stay whole (`Assassin's`, `40,000`, `S.T.A.L.K.E.R`). Hyphenated words are split. `&` is a
+- **Tokens** keep their capitalization. Trademark signs are dropped. Contractions, possessives,
+  numbers, times and acronyms stay whole (`Assassin's`, `40,000`, `3:33`, `S.T.A.L.K.E.R`). Hyphenated words are split. `&` is a
   word, and other punctuation is ignored. Chinese, Japanese and Thai text is split into words with
   `Intl.Segmenter`. The rules are in `web/tokenize.ts`.
 - **2-grams** don't cross brackets, slashes or spaced dashes, so "Anna - Extended Edition" has no "Anna
-  Extended". They do cross commas, and colons at the end of a word, so "Warhammer 40,000: Rogue Trader" has
-  "40,000 Rogue". Any other colon separates, as in "NieR:Automata".
+  Extended". They do cross colons and commas, so "Warhammer 40,000: Rogue Trader" has "40,000 Rogue".
 - **The start and end** of each name are stored as n-grams of its first and last words, such as `_START_ Half`
   and `_START_ Half Life`. They are kept apart from the others and don't count towards their totals.
 

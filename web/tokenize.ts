@@ -6,28 +6,22 @@ export const START = '_START_';
 export const END = '_END_';
 
 const TRADEMARKS = /[™®©℠]/g;
-const TRADEMARKS_BEFORE_COLON = /[™®©℠]+(?=:)/g;
 const APOSTROPHES = /[‘’ʼ`´]/g;
 
 /**
- * In order: an acronym (S.T.A.L.K.E.R), a word with inner apostrophes or decimal points
- * (Don't, 40,000, v2.0), an ampersand, or a separator that ends a phrase.
+ * In order: an acronym (S.T.A.L.K.E.R), a word with inner apostrophes or number punctuation
+ * (Don't, 40,000, v2.0, 3:33), an ampersand, or a separator that ends a phrase.
  * Hyphens only end a phrase when they touch a space: "Half-Life" is one phrase, "Ys -Origin-" is two.
- * Colons only end a phrase when they don't end a word: "Half-Life: Source" is one, "NieR:Automata" is two.
  */
 const LEXER =
-  /(?<acronym>(?:\p{L}\.)+\p{L}(?![\p{L}\p{M}\p{N}]))|(?<word>[\p{L}\p{M}\p{N}]+(?:(?:'|(?<=\p{N})[.,](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(?<and>&)|(?<separator>(?<!\S):|:(?=\S)|[;|/\\()[\]{}<>~•·・–—―「」『』【】]|(?<=\s)-|-(?=\s))/gu;
+  /(?<acronym>(?:\p{L}\.)+\p{L}(?![\p{L}\p{M}\p{N}]))|(?<word>[\p{L}\p{M}\p{N}]+(?:(?:'|(?<=\p{N})[.,:](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(?<and>&)|(?<separator>[;|/\\()[\]{}<>~•·・–—―「」『』【】]|(?<=\s)-|-(?=\s))/gu;
 
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
 
 /** Splits text into phrases, each a list of case-preserved tokens. N-grams never cross phrases. */
 export function tokenizePhrases(text: string): string[][] {
-  const normalized = text
-    .replace(TRADEMARKS_BEFORE_COLON, '')
-    .replace(TRADEMARKS, ' ')
-    .normalize('NFKC')
-    .replace(APOSTROPHES, "'");
+  const normalized = text.replace(TRADEMARKS, ' ').normalize('NFKC').replace(APOSTROPHES, "'");
   const phrases: string[][] = [[]];
   for (const match of normalized.matchAll(LEXER)) {
     const groups = match.groups ?? {};
