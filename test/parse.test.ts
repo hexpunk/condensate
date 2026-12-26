@@ -44,6 +44,20 @@ test('explains what it cannot search', () => {
   expect(() => parseTerm('a +')).toThrow(/no word/);
 });
 
+test('reads the start and end of a name', () => {
+  expect(parseTerm('_START_ The')).toStrictEqual({
+    type: 'ngram',
+    tokens: ['_START_', 'The'],
+    inflect: null,
+  });
+  expect(parseTerm('* _END_')).toStrictEqual({ type: 'wildcard', tokens: [null, '_END_'] });
+  expect(parseTerm('_START_ Craft_INF')).toMatchObject({ inflect: 1 });
+  for (const misplaced of ['_START_', 'The _START_', '_END_ The', '_START_ _END_', '_START_ A B']) {
+    expect(() => parseTerm(misplaced), misplaced).toThrow(/goes before/);
+  }
+  expect(() => parseTerm('fish_NOUN')).toThrow(/not supported/);
+});
+
 test('inflects in the case of the word given', async () => {
   const vocabulary = new Set(['craft', 'zombie', 'hop']);
   const frequency = async (w: string) => (vocabulary.has(w) ? 1 : 0);

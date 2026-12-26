@@ -13,7 +13,7 @@ import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './
 import { inflections } from './inflect.ts';
 import { parseTerm, QueryError, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
-import { fold, ngramsOf, tokenizePhrases } from './tokenize.ts';
+import { END, fold, isEdge, kindOf, KINDS, ngramsOf, START, tokenizePhrases } from './tokenize.ts';
 
 const MAX_TERMS = 12;
 export const MAX_SMOOTHING = 50;
@@ -30,7 +30,10 @@ export interface Series {
   /** Unique among the results of a search, or among its parent's children. */
   term: string;
   type: 'ngram' | 'wildcard' | 'inflection' | 'case-insensitive' | 'composition';
-  /** Smoothed share of all same-length n-grams per year, as a fraction. Null where undefined. */
+  /**
+   * Smoothed share per year, as a fraction, of all n-grams of the same length, or of all names for
+   * _START_ and _END_. Null where undefined.
+   */
   values: (number | null)[];
   /** Unsmoothed number of games per year. */
   games: number[];
@@ -108,6 +111,17 @@ export function sum(values: number[]): number {
 
 function byFrequency(a: Ngram, b: Ngram): number {
   return sum(b.occurrences) - sum(a.occurrences) || (a.text < b.text ? -1 : 1);
+}
+
+/** The file for a phrase with no words in it, only wildcards. */
+function topFile(tokens: (string | null)[]): string {
+  if (tokens[0] === START) {
+    return topPath('start');
+  }
+  if (tokens.at(-1) === END) {
+    return topPath('end');
+  }
+  return topPath(tokens.length === 1 ? '1' : '2');
 }
 
 /** Unpacks chart data as it is looked up. */
@@ -223,23 +237,24 @@ export class Engine {
 
   /** The word of a phrase that is in the fewest games, whose files are the smallest. */
   private async rarestWord(tokens: string[]): Promise<string> {
-    if (tokens.length === 1) {
-      return tokens[0] ?? '';
+    const words = tokens.filter((token) => !isEdge(token));
+    if (words.length === 1) {
+      return words[0] ?? '';
     }
     const common = await this.common();
     const games = (word: string): number => common.get(fold(word))?.games ?? 0;
-    return tokens.reduce((best, word) => (games(word) < games(best) ? word : best));
+    return words.reduce((best, word) => (games(word) < games(best) ? word : best));
   }
 
   /** Loads the table holding a phrase, from the smaller of its words' files. */
   private async phraseChart(tokens: string[]): Promise<ChartTable> {
-    return this.chart(chartPath(tokens.length, shardOf(fold(await this.rarestWord(tokens)))));
+    return this.chart(chartPath(kindOf(tokens), shardOf(fold(await this.rarestWord(tokens)))));
   }
 
   private async replacements(tokens: (string | null)[], options: QueryOptions): Promise<Ngram[]> {
-    const word = tokens.find((token) => token !== null);
+    const word = tokens.find((token) => token !== null && !isEdge(token));
     const path =
-      word === undefined ? topPath(tokens.length) : chartPath(tokens.length, shardOf(fold(word)));
+      typeof word === 'string' ? chartPath(kindOf(tokens), shardOf(fold(word))) : topFile(tokens);
     const table = await this.chart(path);
     return table
       .matching(tokens, options.caseInsensitive)
@@ -302,8 +317,12 @@ export class Engine {
     return { ...group, games: table.merged(text)[0]?.games ?? group.games, gamesExact: true };
   }
 
-  private shares(n: number, occurrences: number[], options: QueryOptions): (number | null)[] {
-    const totals = this.totals[n - 1] ?? [];
+  private shares(
+    tokens: (string | null)[],
+    occurrences: number[],
+    options: QueryOptions,
+  ): (number | null)[] {
+    const totals = this.totals[KINDS.indexOf(kindOf(tokens))] ?? [];
     const shares = occurrences.map((count, year) => (totals[year] ? count / totals[year] : null));
     // Clip first, so the few games of the earliest years can't leak into the edge of a later range.
     return smooth(this.clip(shares, options), options.smoothing);
@@ -321,7 +340,7 @@ export class Engine {
     if (expr.type !== 'binary') {
       const group = await this.group(expr, options);
       return {
-        values: this.shares(expr.tokens.length, group.occurrences, options),
+        values: this.shares(expr.tokens, group.occurrences, options),
         groups: [group],
       };
     }
@@ -379,7 +398,7 @@ export class Engine {
       label: ngram.text,
       term: ngram.text,
       type: 'ngram',
-      values: this.shares(expr.tokens.length, ngram.occurrences, options),
+      values: this.shares(expr.tokens, ngram.occurrences, options),
       games: this.clip(ngram.games, options),
       gamesExact: true,
       texts: ngram.texts,

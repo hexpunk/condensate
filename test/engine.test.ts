@@ -175,6 +175,24 @@ test('ignores case in every kind of search', async () => {
   ]);
 });
 
+test('searches the start and end of names, as a share of names', async () => {
+  expect((await first('_START_ Goat'))?.values).toStrictEqual([1 / 2, 0, 1]);
+  expect((await first('Simulator _END_'))?.values).toStrictEqual([1 / 2, 1, 0]);
+  expect(await first('Goat _END_')).toBeUndefined();
+  const starts = await first('_START_ *', { caseInsensitive: true });
+  expect(starts?.children.map((child) => child.label)).toStrictEqual([
+    '_START_ Goat',
+    '_START_ Farm',
+  ]);
+  const ends = await first('* _END_');
+  expect(ends?.children.map((child) => child.label)).toStrictEqual([
+    'Simulator _END_',
+    'Farm _END_',
+    'GOAT _END_',
+  ]);
+  expect(await appIds(engine, ['Farm _END_', '_START_ Farm'], 2020, 2022)).toStrictEqual([3, 4]);
+});
+
 test('combines n-grams', async () => {
   expect((await first('(Goat + Farm)'))?.values).toStrictEqual([1 / 4, 1 / 2, 1]);
   expect((await first('(Farm / Goat)'))?.values).toStrictEqual([0, null, 1]);

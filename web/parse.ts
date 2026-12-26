@@ -1,4 +1,4 @@
-import { MAX_N, tokenize } from './tokenize.ts';
+import { END, isEdge, MAX_N, START, tokenize } from './tokenize.ts';
 
 export type Expr =
   | { type: 'ngram'; tokens: string[]; inflect: number | null }
@@ -140,7 +140,9 @@ class Parser {
     let inflect: number | null = null;
     for (;;) {
       const lexeme = this.lexemes[this.position];
-      if (lexeme?.kind === 'text') {
+      if (lexeme?.kind === 'text' && isEdge(lexeme.value)) {
+        tokens.push(lexeme.value);
+      } else if (lexeme?.kind === 'text') {
         let { value } = lexeme;
         if (POS_TAG.test(value)) {
           throw new QueryError('part-of-speech tags are not supported');
@@ -166,6 +168,12 @@ class Parser {
         break;
       }
       this.position++;
+    }
+    if (tokens.some(isEdge)) {
+      const placed = tokens[0] === START || tokens[1] === END;
+      if (!placed || tokens.length !== 2 || tokens.every(isEdge)) {
+        throw new QueryError('_START_ goes before, and _END_ after, a single word or *');
+      }
     }
     checkLength(tokens.length);
     const words = tokens.filter((token) => token !== null);

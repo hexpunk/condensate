@@ -48,9 +48,11 @@ const RECOUNT = GAMES.map((game) => ({
 }));
 const EVERY_NGRAM = [...new Set(RECOUNT.flatMap((game) => game.ngrams))];
 
+const EDGE = /^_START_ | _END_$/;
+
 const search = async (text: string, caseInsensitive: boolean) =>
   (
-    await engine.search(`[${text}]`, {
+    await engine.search(EDGE.test(text) ? text : `[${text}]`, {
       yearStart: FIRST_YEAR,
       yearEnd: LAST_YEAR,
       smoothing: 0,
@@ -59,15 +61,17 @@ const search = async (text: string, caseInsensitive: boolean) =>
   ).series[0];
 
 test.each(EVERY_NGRAM)('matches a direct count of "%s"', async (text) => {
-  const { length } = text.split(' ');
   const series = await search(text, false);
   const matches = RECOUNT.filter((game) => game.ngrams.includes(text));
   for (const [i, year] of YEARS.entries()) {
-    const ngrams = RECOUNT.filter((game) => game.year === year)
-      .flatMap((game) => game.ngrams)
-      .filter((ngram) => ngram.split(' ').length === length);
+    const names = RECOUNT.filter((game) => game.year === year && game.ngrams.length > 0);
+    const ngrams = names.flatMap((game) => game.ngrams);
     const occurrences = ngrams.filter((ngram) => ngram === text).length;
-    expect(series?.values[i]).toBeCloseTo(occurrences / ngrams.length, 12);
+    const sameLength = ngrams.filter(
+      (ngram) => !EDGE.test(ngram) && ngram.split(' ').length === text.split(' ').length,
+    );
+    const total = EDGE.test(text) ? names.length : sameLength.length;
+    expect(series?.values[i]).toBeCloseTo(occurrences / total, 12);
     expect(series?.games[i]).toBe(matches.filter((game) => game.year === year).length);
   }
   const listed = await Array.fromAsync(engine.listGames([text], YEARS));
@@ -76,18 +80,21 @@ test.each(EVERY_NGRAM)('matches a direct count of "%s"', async (text) => {
   );
 });
 
-test.each(['cat', 'the cat', 'e.t'])('counts each game once for any case of "%s"', async (text) => {
-  const series = await search(text, true);
-  const matches = RECOUNT.filter((game) =>
-    game.ngrams.some((ngram) => ngram.toLowerCase() === text),
-  );
-  expect(series?.games).toStrictEqual(
-    YEARS.map((year) => matches.filter((game) => game.year === year).length),
-  );
-});
+test.each(['cat', 'the cat', 'e.t', '_start_ cat'])(
+  'counts each game once for any case of "%s"',
+  async (text) => {
+    const series = await search(text.replace('_start_', '_START_'), true);
+    const matches = RECOUNT.filter((game) =>
+      game.ngrams.some((ngram) => ngram.toLowerCase() === text),
+    );
+    expect(series?.games).toStrictEqual(
+      YEARS.map((year) => matches.filter((game) => game.year === year).length),
+    );
+  },
+);
 
 test('can search for every n-gram by its own text', () => {
-  for (const text of EVERY_NGRAM) {
+  for (const text of EVERY_NGRAM.filter((ngram) => !EDGE.test(ngram))) {
     expect(tokenize(text).join(' ')).toBe(text);
   }
 });

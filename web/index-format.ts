@@ -4,13 +4,15 @@
  *
  *   manifest.json           built into index.html
  *   common.json             the words that have files in common/
- *   top/<n>.json            yearly counts for a search of only wildcards, like * or * *
- *   chart/<n>/<shard>.json  yearly counts of n-grams of length n containing the words whose hash is <shard>
+ *   top/<name>.json         yearly counts for a search of only wildcards: *, * *, _START_ * or * _END_
+ *   chart/<kind>/<shard>.json  yearly counts of n-grams containing the words whose hash is <shard>
  *   names/<shard>.json      the games containing those words, except common words
  *   common/<position>-<page>.json  the games containing one common word, a page at a time
  *
  * Years are counted from Manifest.firstYear. "Folded" means lower-cased.
  */
+
+import type { Kind } from './tokenize.ts';
 
 const SHARDS = 1024;
 const MS_PER_DAY = 86_400_000;
@@ -20,7 +22,7 @@ export const PAGE_GAMES = 200;
 export type YearCounts = number[];
 
 export interface ChartShard {
-  /** N-grams of one length. Repeats are occurrences beyond the first in each game. */
+  /** N-grams of one kind. Repeats are occurrences beyond the first in each game. */
   ngrams: [text: string, occurrences: YearCounts, repeats?: YearCounts][];
   /** Repeats across all capitalizations of an n-gram. Left out when there are none. */
   foldedRepeats: [folded: string, repeats: YearCounts][];
@@ -34,7 +36,7 @@ export interface Manifest {
   crawledAt: number;
   firstYear: number;
   gameCount: number;
-  /** All occurrences per year, for 1-grams, then 2-grams, and so on. */
+  /** What to divide by, per year, for each of KINDS: all 1-grams, all 2-grams, and all names. */
   totals: number[][];
 }
 
@@ -75,12 +77,12 @@ export const COMMON_PATH = 'common.json';
  * A ChartShard of every n-gram among the TOP_REPLACEMENTS most common for some range of years, whether
  * or not capitalization counts.
  */
-export function topPath(n: number): string {
-  return `top/${n}.json`;
+export function topPath(name: Exclude<Kind, 'edge'> | 'start' | 'end'): string {
+  return `top/${name}.json`;
 }
 
-export function chartPath(n: number, shard: string): string {
-  return `chart/${n}/${shard}.json`;
+export function chartPath(kind: Kind, shard: string): string {
+  return `chart/${kind}/${shard}.json`;
 }
 
 export function namesPath(shard: string): string {

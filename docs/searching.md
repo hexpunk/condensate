@@ -1,7 +1,8 @@
 # Searching
 
 The chart shows, for each year, the percentage of all n-grams of the same length that match. For example,
-"Goat Simulator" is measured against every 2-gram in that year's game names.
+"Goat Simulator" is measured against every 2-gram in that year's game names. `_START_` and `_END_` searches are
+measured against the number of names instead, so `_START_ The` is the percentage of names that start with "The".
 
 | Search | Meaning |
 |---|---|
@@ -9,6 +10,7 @@ The chart shows, for each year, the percentage of all n-grams of the same length
 | `* Simulator` | The ten most common replacements for `*` within the chosen years |
 | `*`, `* *` | The ten most common words, or two-word phrases, within the chosen years |
 | `Craft_INF` | Every inflection: Craft, Crafts, Crafted, Crafting |
+| `_START_ The`, `Simulator _END_` | Names that start or end with a word. `*` and `_INF` work here too |
 | `(Cat + Cats)`, `(War - World War)` | Add or subtract |
 | `(Dungeon / Dungeons)` | Divide |
 | `(Goat * 10)` | Multiply by a number |
@@ -29,6 +31,7 @@ The chart shows, for each year, the percentage of all n-grams of the same length
 ## Differences from Google's viewer
 
 - Phrases have one or two words. Google allows up to seven.
+- `_START_` and `_END_` mean the start and end of a name, not a sentence. They take one word.
 - There are no part-of-speech tags, dependency (`=>`) searches or alternative corpora.
 - There is no minimum frequency. Google leaves out n-grams found in fewer than 40 books.
 - Wildcards and `_INF` can be case-insensitive. Google allows only one or the other.

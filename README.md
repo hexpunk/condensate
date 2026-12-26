@@ -27,7 +27,7 @@ If a step fails, the ones after it don't run. A failed or incomplete crawl leave
 
 Upload `dist/` to any static host. All its paths are relative, so it also works from a subfolder.
 
-- **Compression:** the build puts a Brotli copy (`.br`) beside each file, and a first visit downloads about 15 KB
+- **Compression:** the build puts a Brotli copy (`.br`) beside each file, and a first visit downloads about 16 KB
   with them. Browsers only accept Brotli over HTTPS, so turn that on.
 - **Caching:** everything under `assets/` and `data/` can be cached forever, because the names change with
   the contents. `index.html` must be checked each time.
@@ -35,7 +35,7 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
   `mod_headers`. Make sure your upload tool includes hidden files.
 - **Cloudflare Pages and Netlify** read the caching rules from `dist/_headers` and do their own compression.
 - **Old versions:** delete the old contents of `assets/` and `data/` after uploading, or they pile up.
-- There are about 8,000 files, so check that the host allows that many.
+- There are about 10,000 files, so check that the host allows that many.
 
 ## Development
 
