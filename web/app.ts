@@ -283,25 +283,36 @@ function openGames(panel: HTMLElement, item: Series, from: number, to: number, c
   more.type = 'button';
   more.hidden = true;
   panel.replaceChildren(status, list, more);
+  let shown = 0;
+  let lastYear = 0;
 
   const showPage = async () => {
     more.disabled = true;
     try {
-      const page: HTMLElement[] = [];
+      const page: Game[] = [];
       let finished = false;
       while (page.length < PAGE_SIZE && !finished) {
         const next = await games.next();
         if (!next.done) {
-          page.push(gameRow(next.value));
+          page.push(next.value);
         }
-        finished =
-          next.done === true || (item.gamesExact && list.children.length + page.length >= count);
+        finished = next.done === true || (item.gamesExact && shown + page.length >= count);
       }
-      list.append(...page);
-      const now = list.children.length;
+      for (const game of page) {
+        const year = Number(game.releaseDate.slice(0, 4));
+        if (year !== lastYear) {
+          const heading = make('li', 'year', String(year));
+          const inYear = item.games[year - shownYears.start] ?? 0;
+          heading.append(make('span', '', formatGames(inYear, item.gamesExact)));
+          list.append(heading);
+          lastYear = year;
+        }
+        list.append(gameRow(game));
+      }
+      shown += page.length;
       status.textContent = finished
-        ? `${formatGames(now, true)}${now === 1 ? '' : ', oldest first'}`
-        : `First ${now.toLocaleString()} of ${formatGames(count, item.gamesExact)}, oldest first`;
+        ? `${formatGames(shown, true)}${shown === 1 ? '' : ', oldest first'}`
+        : `First ${shown.toLocaleString()} of ${formatGames(count, item.gamesExact)}, oldest first`;
       more.textContent = 'Show more';
       more.hidden = finished;
     } catch (error) {
@@ -309,6 +320,8 @@ function openGames(panel: HTMLElement, item: Series, from: number, to: number, c
       // A generator that failed is finished, so start the list again.
       games = listGames();
       list.replaceChildren();
+      shown = 0;
+      lastYear = 0;
       status.textContent = 'The games couldn’t be loaded.';
       more.textContent = 'Try again';
       more.hidden = false;
@@ -319,15 +332,19 @@ function openGames(panel: HTMLElement, item: Series, from: number, to: number, c
   void showPage();
 }
 
+/** The year is in the heading above. Release dates have no time zone, so none may shift them. */
+const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
 function gameRow(game: Game) {
   const row = make('li');
-  const date = make('time', '', game.releaseDate);
+  const date = make('time', '', DAY.format(new Date(game.releaseDate)));
   date.dateTime = game.releaseDate;
-  const link = make('a', '', game.name);
+  const link = make('a');
   link.href = `https://store.steampowered.com/app/${game.appId}/`;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  row.append(date, link);
+  link.append(date, make('span', '', game.name));
+  row.append(link);
   return row;
 }
 

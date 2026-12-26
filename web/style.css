@@ -435,16 +435,40 @@ summary {
 .games ol {
   max-height: 440px;
   margin: 8px 0;
-  padding: 0;
+  /* Keeps the scrollbar off the text. */
+  padding: 0 14px 0 0;
   overflow-y: auto;
   list-style: none;
 }
 
-.games li {
+.games .year {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px 3px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--well);
+}
+
+.games .year span {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.games a {
   display: grid;
-  grid-template-columns: 7em 1fr;
+  grid-template-columns: 4.5em 1fr;
   gap: 12px;
-  padding: 3px 0;
+  padding: 3px 8px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.games a:focus-visible {
+  outline-offset: -1px;
 }
 
 .games time {
@@ -452,8 +476,10 @@ summary {
   font-variant-numeric: tabular-nums;
 }
 
-.games a {
-  overflow-wrap: anywhere;
+.games a:hover,
+.games a:hover time {
+  color: var(--dark);
+  background: var(--mustard);
 }
 
 .games p {
