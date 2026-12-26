@@ -88,7 +88,7 @@ test.each([
   expect(() => parseTerm(term)).toThrow(message);
 });
 
-const vocabulary = new Set(['craft', 'zombie', 'hop']);
+const vocabulary = new Set(['craft', 'zombie', 'hop', 'strong', 'big', 'scary', 'hunt', 'for']);
 const inflect = (text: string) => inflections(text, async (w) => (vocabulary.has(w) ? 1 : 0));
 
 test('lists every inflection of a word', async () => {
@@ -108,6 +108,21 @@ test.each([
   ['wolf', 'wolves'],
   ['iPhone', 'iPhones'],
   ['Went', 'Going'],
+  ['strong', 'stronger'],
+  ['Strongest', 'Strong'],
+  ['big', 'biggest'],
+  ['bigger', 'big'],
+  ['scariest', 'scary'],
+  ['late', 'latest'],
+  ['best', 'good'],
 ])('inflects "%s" to "%s"', async (text, form) => {
   expect(await inflect(text)).toContain(form);
+});
+
+test.each([
+  ['hunt', 'hunter'],
+  ['hunter', 'hunt'],
+  ['forest', 'for'],
+])('does not inflect "%s" to "%s"', async (text, form) => {
+  expect(await inflect(text)).not.toContain(form);
 });

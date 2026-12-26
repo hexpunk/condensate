@@ -1,4 +1,5 @@
 const IRREGULAR = [
+  ['bad', 'worse', 'worst'],
   ['be', 'am', 'is', 'are', 'was', 'were', 'been', 'being'],
   ['become', 'becomes', 'became', 'becoming'],
   ['break', 'breaks', 'broke', 'broken', 'breaking'],
@@ -18,6 +19,7 @@ const IRREGULAR = [
   ['get', 'gets', 'got', 'gotten', 'getting'],
   ['give', 'gives', 'gave', 'given', 'giving'],
   ['go', 'goes', 'went', 'gone', 'going'],
+  ['good', 'better', 'best'],
   ['have', 'has', 'had', 'having'],
   ['hide', 'hides', 'hid', 'hidden', 'hiding'],
   ['keep', 'keeps', 'kept', 'keeping'],
@@ -47,6 +49,21 @@ const IRREGULAR_BY_FORM = new Map(
   IRREGULAR.flatMap((forms) => forms.map((form) => [form, forms] as const)),
 );
 
+/** Only these get -er and -est. Otherwise a hunter would be a form of "hunt", and a forest of "for". */
+const ADJECTIVES = new Set(
+  `
+    angry big black bold brave bright cheap close cold cool crazy creepy cruel cute dark deadly
+    deep dirty dry dumb early easy evil fair fancy fast fat fierce fine fit funny grand great
+    greedy green grim happy hard harsh heavy high holy hot huge hungry kind large late lazy little
+    lonely long loud low lucky mad mean mighty nasty near new nice noble odd old pale poor pretty
+    proud pure quick quiet rare rich sad safe scary sharp short sick silly simple slow small smart
+    soft spooky steep strange strong stupid sunny sweet tall thick thin tiny tough true ugly
+    unlucky warm weak weird wet white wide wild wise young
+  `
+    .trim()
+    .split(/\s+/),
+);
+
 /** Words that look inflected but aren't. */
 const BASE_WORDS = new Set([
   'during',
@@ -62,11 +79,18 @@ const BASE_WORDS = new Set([
 
 function regularForms(lemma: string): string[] {
   const forms = [lemma];
+  const adjective = ADJECTIVES.has(lemma);
   if (/[^aeiou]y$/.test(lemma)) {
     const stem = lemma.slice(0, -1);
     forms.push(`${stem}ies`, `${stem}ied`, `${lemma}ing`);
+    if (adjective) {
+      forms.push(`${stem}ier`, `${stem}iest`);
+    }
   } else if (lemma.endsWith('e')) {
     forms.push(`${lemma}s`, `${lemma}d`, `${lemma.slice(0, -1)}ing`);
+    if (adjective) {
+      forms.push(`${lemma}r`, `${lemma}st`);
+    }
   } else {
     forms.push(/(?:s|x|z|ch|sh|o)$/.test(lemma) ? `${lemma}es` : `${lemma}s`);
     if (lemma.endsWith('o')) {
@@ -74,6 +98,9 @@ function regularForms(lemma: string): string[] {
     }
     const last = /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(lemma) ? lemma.slice(-1) : '';
     forms.push(`${lemma}${last}ed`, `${lemma}${last}ing`);
+    if (adjective) {
+      forms.push(`${lemma}${last}er`, `${lemma}${last}est`);
+    }
   }
   return forms;
 }
@@ -95,6 +122,10 @@ function possibleLemmas(word: string): string[] {
     add('ing', '', 'e');
     add('ed', '', 'e');
     add('es', '', 'e');
+    add('ier', 'y');
+    add('iest', 'y');
+    add('er', '', 'e');
+    add('est', '', 'e');
     add('s', '');
   }
   return stems.filter(

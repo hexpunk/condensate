@@ -9,7 +9,7 @@ measured against the number of names instead, so `_START_ The` is the percentage
 | `Zombie, Escape Room` | Compare several words or two-word phrases (up to 12) |
 | `* Simulator` | The ten most common replacements for `*` within the chosen years |
 | `*`, `* *` | The ten most common words, or two-word phrases, within the chosen years |
-| `Craft_INF` | Every inflection: Craft, Crafts, Crafted, Crafting |
+| `Craft_INF` | Every inflection: Craft, Crafts, Crafted, Crafting. Common adjectives work too: Strong, Stronger, Strongest |
 | `_START_ The`, `Escape Room _END_` | Names that start or end with a word or two. The space is optional, and `*` and `_INF` work here too |
 | `(Cat + Cats)`, `(War - World War)` | Add or subtract |
 | `(Dungeon / Dungeons)` | Divide |
@@ -37,6 +37,6 @@ measured against the number of names instead, so `_START_ The` is the percentage
 - Wildcards and `_INF` can be case-insensitive. Google allows only one or the other.
 - `* *` finds the most common phrases. Google allows only one `*` in a phrase.
 - Possessives and contractions are one word, so "Assassin's Creed" is a 2-gram.
-- `_INF` uses spelling rules and a list of irregular words, so it can make mistakes.
+- `_INF` uses spelling rules and lists of irregular words and adjectives, so it can make mistakes.
 - The default range starts in 2006 and smoothing defaults to 1. Few games on Steam have an earlier release
   date, so earlier years are very noisy.
