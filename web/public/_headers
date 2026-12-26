@@ -1,0 +1,6 @@
+# Caching rules for Cloudflare Pages and Netlify.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/data/*
+  Cache-Control: public, max-age=31536000, immutable

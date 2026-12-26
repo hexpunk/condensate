@@ -12,7 +12,7 @@ RewriteRule ^(.+)$ $1.br [L,E=no-gzip:1]
 # Compress on the fly for the few that don't accept Brotli.
 AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json
 
-# Folders under assets/ and data/ are renamed when their contents change, so they never go stale.
+# Names under assets/ and data/ change with their contents, so they never go stale.
 SetEnvIf Request_URI "/(assets|data)/" immutable
 Header set Cache-Control "no-cache"
 Header set Cache-Control "public, max-age=31536000, immutable" env=immutable

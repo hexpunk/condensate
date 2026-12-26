@@ -10,7 +10,7 @@ You need Node 24.2 or later. No Steam API key is needed.
 ```sh
 npm install
 npm run update  # crawl Steam, process the results and build the site (about a minute)
-npm start       # serve it at http://localhost:8080
+npm start       # serve the built site at http://localhost:8080
 ```
 
 ## Updating
@@ -29,21 +29,23 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
 
 - **Compression:** the build puts a Brotli copy (`.br`) beside each file, and a first visit downloads about 17 KB
   with them. Browsers only accept Brotli over HTTPS, so turn that on.
-- **Caching:** everything under `assets/` and `data/` can be cached forever, because the folder names change
-  with the contents. `index.html` must be checked each time.
+- **Caching:** everything under `assets/` and `data/` can be cached forever, because the names change with
+  the contents. `index.html` must be checked each time.
 - **Apache hosts,** such as NearlyFreeSpeech.NET, get both from `dist/.htaccess`. It needs `mod_rewrite` and
   `mod_headers`. Make sure your upload tool includes hidden files.
 - **Cloudflare Pages and Netlify** read the caching rules from `dist/_headers` and do their own compression.
-- **Old versions:** delete old folders under `assets/` and `data/` after uploading, or they pile up.
+- **Old versions:** delete the old contents of `assets/` and `data/` after uploading, or they pile up.
 - There are about 8,000 files, so check that the host allows that many.
 
 ## Development
 
-- `npm test` runs the tests.
+- `npm run dev` serves the page at http://localhost:8080 and reloads it as you edit. It needs gold data.
+- `npm test` runs the tests with Vitest.
 - `npm run typecheck` checks the types.
 - `npm run format` formats the code with Prettier, and `npm run format:check` only checks it.
 - `src/` holds the data pipeline and `web/` holds everything that runs in the browser. The pipeline
   imports the tokenizer from `web/`, so names and searches are always split the same way.
+- `vite.config.ts` builds the site. Files in `web/public/` are copied into it unchanged.
 
 ## Documentation
 

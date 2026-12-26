@@ -110,14 +110,15 @@ them 10 to 20% smaller.
 
 ## Site
 
-`npm run build` puts the page and the gold files together in `dist/`:
+`npm run build` runs Vite, which puts the page and the gold files together in `dist/`. `vite.config.ts` has two
+small plugins for the parts Vite doesn't do itself.
 
-1. Bundles and minifies the code in `web/` with esbuild, into one script and one stylesheet.
-2. Puts the code in `dist/assets/<hash>/` and the gold files in `dist/data/<hash>/`. Each hash is made from
-   the folder's contents, so browsers can keep the files forever and still pick up changes.
-3. Fills those folder names into `index.html`.
-4. Adds a Brotli copy (`.br`) of every file that gets smaller. The originals stay, for clients that don't
-   accept Brotli.
-5. Adds `.htaccess` and `_headers`, which set the compression and caching rules on hosts that read them.
+1. Vite bundles and minifies the code in `web/`, and names the files after their contents.
+2. The `gold-data` plugin copies the gold files to `dist/data/<hash>/` and tells the page where they are. The
+   hash is made from their contents, so browsers can keep the files forever and still pick up changes.
+3. The `precompress` plugin adds a Brotli copy (`.br`) of every file that gets smaller. The originals stay, for
+   clients that don't accept Brotli.
+4. Vite copies `web/public/`, which holds `.htaccess` and `_headers`. They set the compression and caching rules
+   on hosts that read them.
 
 The [README](../README.md#deploying) covers deploying it.

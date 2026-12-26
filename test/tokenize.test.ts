@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { expect, test } from 'vitest';
 import { tokenizePhrases } from '../web/tokenize.ts';
 
 const cases: [string, string[][]][] = [
@@ -32,6 +31,6 @@ const cases: [string, string[][]][] = [
 
 for (const [name, expected] of cases) {
   test(`tokenizes ${name}`, () => {
-    assert.deepEqual(tokenizePhrases(name), expected);
+    expect(tokenizePhrases(name)).toStrictEqual(expected);
   });
 }

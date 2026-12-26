@@ -101,7 +101,10 @@ export class Chart {
     this.onToggle = onToggle;
     new ResizeObserver(() => {
       if (root.clientWidth !== this.width) {
-        this.render();
+        // Drawing changes the size being observed, so wait until the observer is done.
+        requestAnimationFrame(() => {
+          this.render();
+        });
       }
     }).observe(root);
   }
