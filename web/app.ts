@@ -209,6 +209,8 @@ function yearRanges(games: number[]) {
   return { total, ranges };
 }
 
+type ChipLabel = (count: number, exact: boolean) => string;
+
 function termRow(item: Series, slot: number | null, toggleLabel: string | null) {
   const row = make('li');
   const head = make('div', 'term');
@@ -220,10 +222,15 @@ function termRow(item: Series, slot: number | null, toggleLabel: string | null) 
   const panel = make('div', 'games');
   panel.hidden = true;
 
-  const addChip = (text: string, from: number, to: number, count: number) => {
-    const chip = make('button', '', text);
+  const addChip = (label: ChipLabel, from: number, to: number, count: number) => {
+    const chip = make('button');
     chip.type = 'button';
-    chip.title = formatGames(count, item.gamesExact);
+    let known = { count, exact: item.gamesExact };
+    const show = () => {
+      chip.textContent = label(known.count, known.exact);
+      chip.title = formatGames(known.count, known.exact);
+    };
+    show();
     chip.setAttribute('aria-expanded', 'false');
     chip.addEventListener('click', () => {
       const wasOpen = chip.getAttribute('aria-expanded') === 'true';
@@ -233,7 +240,10 @@ function termRow(item: Series, slot: number | null, toggleLabel: string | null) 
       panel.hidden = wasOpen;
       if (!wasOpen) {
         chip.setAttribute('aria-expanded', 'true');
-        openGames(panel, item, from, to, count);
+        openGames(panel, item, from, to, known, (listed) => {
+          known = { count: listed, exact: true };
+          show();
+        });
       }
     });
     chips.append(chip);
@@ -244,16 +254,17 @@ function termRow(item: Series, slot: number | null, toggleLabel: string | null) 
     chips.append(make('span', 'hint', 'No games in these years'));
   } else {
     addChip(
-      item.gamesExact || total === 1
-        ? `All ${total.toLocaleString()}`
-        : `All (up to ${total.toLocaleString()})`,
+      (count, exact) =>
+        exact || count === 1
+          ? `All ${count.toLocaleString()}`
+          : `All (up to ${count.toLocaleString()})`,
       shownYears.start,
       shownYears.end,
       total,
     );
     if (ranges.length > 1) {
       for (const { from, to, count } of ranges) {
-        addChip(from === to ? String(from) : `${from}–${to}`, from, to, count);
+        addChip(() => (from === to ? String(from) : `${from}–${to}`), from, to, count);
       }
     }
   }
@@ -270,7 +281,15 @@ function termRow(item: Series, slot: number | null, toggleLabel: string | null) 
   return row;
 }
 
-function openGames(panel: HTMLElement, item: Series, from: number, to: number, count: number) {
+/** Lists games in a panel. Calls `onListed` with the exact count once all of them are shown. */
+function openGames(
+  panel: HTMLElement,
+  item: Series,
+  from: number,
+  to: number,
+  { count, exact }: { count: number; exact: boolean },
+  onListed: (count: number) => void,
+) {
   const years = item.games.flatMap((matches, i) => {
     const year = shownYears.start + i;
     return matches > 0 && year >= from && year <= to ? [year] : [];
@@ -284,7 +303,13 @@ function openGames(panel: HTMLElement, item: Series, from: number, to: number, c
   more.hidden = true;
   panel.replaceChildren(status, list, more);
   let shown = 0;
-  let lastYear = 0;
+  let current: { year: number; games: number; label: HTMLElement } | null = null;
+  /** The count under a heading is an upper limit until all games of that year are listed. */
+  const finishYear = () => {
+    if (current) {
+      current.label.textContent = formatGames(current.games, true);
+    }
+  };
 
   const showPage = async () => {
     more.disabled = true;
@@ -296,23 +321,30 @@ function openGames(panel: HTMLElement, item: Series, from: number, to: number, c
         if (!next.done) {
           page.push(next.value);
         }
-        finished = next.done === true || (item.gamesExact && shown + page.length >= count);
+        finished = next.done === true || (exact && shown + page.length >= count);
       }
       for (const game of page) {
         const year = Number(game.releaseDate.slice(0, 4));
-        if (year !== lastYear) {
+        if (current?.year !== year) {
+          finishYear();
           const heading = make('li', 'year', String(year));
           const inYear = item.games[year - shownYears.start] ?? 0;
-          heading.append(make('span', '', formatGames(inYear, item.gamesExact)));
+          const label = make('span', '', formatGames(inYear, item.gamesExact));
+          heading.append(label);
           list.append(heading);
-          lastYear = year;
+          current = { year, games: 0, label };
         }
+        current.games++;
         list.append(gameRow(game));
       }
       shown += page.length;
+      if (finished) {
+        finishYear();
+        onListed(shown);
+      }
       status.textContent = finished
         ? `${formatGames(shown, true)}${shown === 1 ? '' : ', oldest first'}`
-        : `First ${shown.toLocaleString()} of ${formatGames(count, item.gamesExact)}, oldest first`;
+        : `First ${shown.toLocaleString()} of ${formatGames(count, exact)}, oldest first`;
       more.textContent = 'Show more';
       more.hidden = finished;
     } catch (error) {
@@ -321,7 +353,7 @@ function openGames(panel: HTMLElement, item: Series, from: number, to: number, c
       games = listGames();
       list.replaceChildren();
       shown = 0;
-      lastYear = 0;
+      current = null;
       status.textContent = 'The games couldn’t be loaded.';
       more.textContent = 'Try again';
       more.hidden = false;
