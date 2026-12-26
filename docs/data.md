@@ -44,13 +44,14 @@ Silver holds games that are already released and have a name.
 | `ngram_game` | Which games contain an n-gram, and how many times |
 | `ngram_year` | Occurrences and games per n-gram per year |
 | `year_total` | All occurrences per n-gram length per year |
+| `meta` | When the crawl was made |
 
 ### Why not 3-grams?
 
 They rarely repeat. In December 2026, 93% of the 101,340 distinct 3-grams were in a single game, and only 229
 were in ten or more, against 1,500 of the 2-grams. Most of those are templates ("Curse of the") or one
-series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts` and the phrase length limit
-in `web/parse.ts`, then run `npm run refine`. Leaving out those found in only one game would keep the
+series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts`, reword the messages
+that say "one or two words", then run `npm run refine`. Leaving out those found in only one game would keep the
 files small.
 
 ## Gold
@@ -60,8 +61,10 @@ Gold is split so that a visitor downloads only what a search needs. The formats 
 
 | Files | Contents | Loaded | Size |
 |---|---|---|---|
-| `manifest.json` | Yearly totals, the list of common words, and data for a bare `*` | Every visit | 5 KB |
-| `chart/` (1,024 files) | Yearly counts for every n-gram | When searching | 3 KB typical, 63 KB at most |
+| `manifest.json` | Yearly totals and the list of common words | Every visit | 3 KB |
+| `top.json` | Yearly counts for a bare `*` | When searching for `*` | 3 KB |
+| `chart/1/` (1,024 files) | Yearly counts for every 1-gram | When searching for one word | 1 KB typical |
+| `chart/2/` (1,024 files) | Yearly counts for every 2-gram | When searching for two words | 2 KB typical, 60 KB at most |
 | `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical |
 | `common/` (about 890 files) | Games containing each common word | When a list is opened | 3 to 8 KB |
 

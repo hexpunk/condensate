@@ -1,4 +1,4 @@
-import { tokenize } from './tokenize.ts';
+import { MAX_N, tokenize } from './tokenize.ts';
 
 export type Expr =
   | { type: 'ngram'; tokens: string[]; inflect: number | null }
@@ -8,10 +8,10 @@ export type Expr =
 
 export class QueryError extends Error {}
 
-type Lexeme =
-  | { kind: 'op'; value: string }
-  | { kind: 'text'; value: string }
-  | { kind: 'literal'; value: string };
+interface Lexeme {
+  kind: 'op' | 'text' | 'literal';
+  value: string;
+}
 
 const POS_TAG = /(^|[^_])_(NOUN|PROPN|VERB|ADJ|ADV|PRON|DET|ADP|NUM|CONJ|PRT|ROOT|START|END)_?$/;
 
@@ -42,14 +42,14 @@ export function splitQuery(content: string): string[] {
 function lex(term: string): Lexeme[] {
   const lexemes: Lexeme[] = [];
   // A hyphen is only an operator when it stands alone, so "Half-Life" stays a phrase.
-  const pattern = /\[([^\]]*)\]|([()+/*])|(?<=^|[\s)\]])(-)(?=$|[\s([])|((?:[^\s()+/*[\]])+)/g;
+  const pattern = /\[([^\]]*)\]|([()+/*]|(?<=^|[\s)\]])-(?=$|[\s([]))|((?:[^\s()+/*[\]])+)/g;
   for (const match of term.matchAll(pattern)) {
     if (match[1] !== undefined) {
       lexemes.push({ kind: 'literal', value: match[1] });
-    } else if (match[2] !== undefined || match[3] !== undefined) {
-      lexemes.push({ kind: 'op', value: match[2] ?? match[3] ?? '' });
-    } else if (match[4] !== undefined) {
-      lexemes.push({ kind: 'text', value: match[4] });
+    } else if (match[2] !== undefined) {
+      lexemes.push({ kind: 'op', value: match[2] });
+    } else if (match[3] !== undefined) {
+      lexemes.push({ kind: 'text', value: match[3] });
     }
   }
   return lexemes;
@@ -59,7 +59,7 @@ function checkLength(length: number): void {
   if (length === 0) {
     throw new QueryError('there is no word to search for');
   }
-  if (length > 2) {
+  if (length > MAX_N) {
     throw new QueryError('only phrases of one or two words are indexed');
   }
 }
@@ -78,8 +78,8 @@ class Parser {
     this.lexemes = lexemes;
   }
 
-  op(offset = 0): string | null {
-    const lexeme = this.lexemes[this.position + offset];
+  op(): string | null {
+    const lexeme = this.lexemes[this.position];
     return lexeme?.kind === 'op' ? lexeme.value : null;
   }
 
@@ -195,7 +195,7 @@ export function parseTerm(term: string): Expr {
     // parse as arithmetic, so search the text instead.
     if (error instanceof QueryError && /[+/]/.test(term) && !/[()[\]*_]|\s[+/]|[+/]\s/.test(term)) {
       const tokens = tokenize(term);
-      if (tokens.length === 1 || tokens.length === 2) {
+      if (tokens.length >= 1 && tokens.length <= MAX_N) {
         return { type: 'ngram', tokens, inflect: null };
       }
     }

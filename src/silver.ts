@@ -1,19 +1,12 @@
 import { existsSync, renameSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { pathToFileURL } from 'node:url';
 import { BRONZE_PATH, SILVER_PATH } from './paths.ts';
-import type { SteamRelease } from './steam.ts';
+import type { SteamGame, SteamRelease } from './steam.ts';
 import { ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
-
-export interface SourceGame {
-  appId: number;
-  name: string;
-  release: SteamRelease;
-}
 
 interface Ngram {
   n: number;
-  text: string;
+  /** Occurrences by app id. */
   games: Map<number, number>;
 }
 
@@ -37,11 +30,11 @@ export function releaseDate(release: SteamRelease, now: number): string | null {
 /** Fills an empty database with the 1-gram and 2-gram tables. */
 export function buildSilver(
   db: DatabaseSync,
-  source: Iterable<SourceGame>,
+  source: Iterable<SteamGame>,
   crawledAt: number,
 ): void {
   db.exec(`
-    CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+    CREATE TABLE meta (crawled_at INTEGER NOT NULL);
     CREATE TABLE game (
       app_id INTEGER PRIMARY KEY,
       name TEXT NOT NULL,
@@ -80,7 +73,7 @@ export function buildSilver(
     const text = tokens.join(' ');
     let ngram = ngrams.get(text);
     if (!ngram) {
-      ngram = { n: tokens.length, text, games: new Map() };
+      ngram = { n: tokens.length, games: new Map() };
       ngrams.set(text, ngram);
     }
     ngram.games.set(appId, (ngram.games.get(appId) ?? 0) + 1);
@@ -101,14 +94,14 @@ export function buildSilver(
   const insertNgram = db.prepare('INSERT INTO ngram VALUES (?, ?, ?)');
   const insertPosting = db.prepare('INSERT INTO ngram_game VALUES (?, ?, ?)');
   let id = 0;
-  for (const ngram of ngrams.values()) {
+  for (const [text, ngram] of ngrams) {
     id++;
-    insertNgram.run(id, ngram.n, ngram.text);
+    insertNgram.run(id, ngram.n, text);
     for (const [appId, occurrences] of ngram.games) {
       insertPosting.run(id, appId, occurrences);
     }
   }
-  db.prepare("INSERT INTO meta VALUES ('crawled_at', ?)").run(String(crawledAt));
+  db.prepare('INSERT INTO meta VALUES (?)').run(crawledAt);
   db.exec(`
     INSERT INTO ngram_year
       SELECT ngram_id, year, SUM(occurrences), COUNT(*)
@@ -161,6 +154,6 @@ function main(): void {
   console.log(`Wrote ${SILVER_PATH}`, { ...summary });
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   main();
 }

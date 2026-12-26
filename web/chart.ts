@@ -1,37 +1,36 @@
-/**
- * @typedef {object} Line
- * @property {string} id
- * @property {string} label
- * @property {number} slot Position in the colour order, fixed for as long as the line exists.
- * @property {(number | null)[]} values
- * @property {number[]} games
- * @property {boolean} gamesExact When false, `games` can count a game more than once.
- * @property {boolean} toggles Whether right-click splits or merges it.
- */
+import { make, makeSvg } from './dom.ts';
 
-const SVG = 'http://www.w3.org/2000/svg';
+export interface Line {
+  /** Tells the lines of one chart apart. */
+  id: string;
+  label: string;
+  /** Position in the colour order. */
+  slot: number;
+  values: (number | null)[];
+  games: number[];
+  /** When false, `games` can count a game more than once. */
+  gamesExact: boolean;
+  /** The term to split or merge on right-click, if any. */
+  toggles: string | null;
+}
+
 const COLORS = 8;
 const LABEL_GAP = 17;
 const MAX_TOOLTIP_ROWS = 14;
 const HOVER_DISTANCE = 28;
 
-/** @param {number} slot */
-export function seriesColor(slot) {
+function seriesColor(slot: number) {
   return `var(--series-${(slot % COLORS) + 1})`;
 }
 
-/**
- * Colours repeat after eight lines, so the repeats are dashed.
- * @param {number} slot
- */
-export function isDashed(slot) {
+/** Colours repeat after eight lines, so the repeats are dashed. */
+function isDashed(slot: number) {
   return Math.floor(slot / COLORS) % 2 === 1;
 }
 
-/** @param {number} slot */
-export function swatch(slot) {
-  const svg = svgElement('svg', { class: 'swatch', viewBox: '0 0 18 4', 'aria-hidden': 'true' });
-  const line = svgElement('line', {
+export function swatch(slot: number) {
+  const svg = makeSvg('svg', { class: 'swatch', viewBox: '0 0 18 4', 'aria-hidden': 'true' });
+  const line = makeSvg('line', {
     x1: 0,
     x2: 18,
     y1: 2,
@@ -43,18 +42,13 @@ export function swatch(slot) {
   return svg;
 }
 
-/**
- * @param {number} count
- * @param {boolean} exact
- */
-export function formatGames(count, exact) {
+export function formatGames(count: number, exact: boolean) {
   // At most one game can't be counted twice.
   const prefix = exact || count <= 1 ? '' : 'up to ';
   return `${prefix}${count.toLocaleString()} ${count === 1 ? 'game' : 'games'}`;
 }
 
-/** @param {number | null} value */
-export function formatShare(value) {
+export function formatShare(value: number | null) {
   if (value === null) {
     return 'no data';
   }
@@ -65,25 +59,7 @@ export function formatShare(value) {
   return `${percent.toFixed(digits)}%`;
 }
 
-/**
- * @template {keyof SVGElementTagNameMap} K
- * @param {K} name
- * @param {Record<string, string | number>} attributes
- * @returns {SVGElementTagNameMap[K]}
- */
-function svgElement(name, attributes) {
-  const element = document.createElementNS(SVG, name);
-  for (const [key, value] of Object.entries(attributes)) {
-    element.setAttribute(key, String(value));
-  }
-  return element;
-}
-
-/**
- * @param {number} min
- * @param {number} max
- */
-function ticks(min, max) {
+function ticks(min: number, max: number) {
   const rough = (max - min) / 5;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = ([1, 2, 5, 10].find((multiple) => multiple * power >= rough) ?? 10) * power;
@@ -94,13 +70,8 @@ function ticks(min, max) {
   return { result, step };
 }
 
-/** Spreads label positions so they don't overlap, keeping them inside the plot.
- * @param {{ y: number }[]} labels
- * @param {number} top
- * @param {number} bottom
- */
-function spread(labels, top, bottom) {
-  labels.sort((a, b) => a.y - b.y);
+/** Spreads labels, sorted from the top down, so they don't overlap, keeping them inside the plot. */
+function spread(labels: { y: number }[], top: number, bottom: number) {
   let previous = top - LABEL_GAP;
   for (const label of labels) {
     label.y = Math.max(label.y, previous + LABEL_GAP);
@@ -114,25 +85,20 @@ function spread(labels, top, bottom) {
 }
 
 export class Chart {
-  /**
-   * @param {HTMLElement} root
-   * @param {(id: string) => void} onToggle
-   */
-  constructor(root, onToggle) {
+  private readonly root: HTMLElement;
+  private readonly onToggle: (term: string) => void;
+  private lines: Line[] = [];
+  private yearStart = 0;
+  private readonly focused = new Set<string>();
+  private active: string | null = null;
+  /** The position of the year being read. */
+  private cursor: number | null = null;
+  private groups = new Map<string, SVGGElement[]>();
+  private width = 0;
+
+  constructor(root: HTMLElement, onToggle: (term: string) => void) {
     this.root = root;
     this.onToggle = onToggle;
-    /** @type {Line[]} */
-    this.lines = [];
-    this.yearStart = 0;
-    /** @type {Set<string>} */
-    this.focused = new Set();
-    /** @type {string | null} */
-    this.active = null;
-    /** @type {number | null} */
-    this.cursor = null;
-    /** @type {Map<string, SVGGElement[]>} */
-    this.groups = new Map();
-    this.width = 0;
     new ResizeObserver(() => {
       if (root.clientWidth !== this.width) {
         this.render();
@@ -140,21 +106,21 @@ export class Chart {
     }).observe(root);
   }
 
-  /**
-   * @param {Line[]} lines
-   * @param {number} yearStart
-   */
-  update(lines, yearStart) {
+  update(lines: Line[], yearStart: number): void {
     this.lines = lines;
     this.yearStart = yearStart;
     const ids = new Set(lines.map((line) => line.id));
-    this.focused = new Set([...this.focused].filter((id) => ids.has(id)));
+    for (const id of this.focused) {
+      if (!ids.has(id)) {
+        this.focused.delete(id);
+      }
+    }
     this.active = null;
     this.cursor = null;
     this.render();
   }
 
-  render() {
+  private render(): void {
     this.width = this.root.clientWidth;
     const { lines, width } = this;
     if (width === 0 || lines.length === 0) {
@@ -170,15 +136,14 @@ export class Chart {
     const { result: marks, step } = ticks(Math.min(0, ...values), Math.max(...values, 0) || 0.0001);
     const low = marks[0] ?? 0;
     const high = marks.at(-1) ?? 1;
-    /** @param {number} i */
-    const x = (i) =>
+    const x = (i: number) =>
       years === 1
         ? (plot.left + plot.right) / 2
         : plot.left + (i / (years - 1)) * (plot.right - plot.left);
-    /** @param {number} value */
-    const y = (value) => plot.bottom - ((value - low) / (high - low)) * (plot.bottom - plot.top);
+    const y = (value: number) =>
+      plot.bottom - ((value - low) / (high - low)) * (plot.bottom - plot.top);
 
-    const svg = svgElement('svg', {
+    const svg = makeSvg('svg', {
       viewBox: `0 0 ${width} ${height}`,
       height,
       role: 'img',
@@ -187,10 +152,10 @@ export class Chart {
     });
     const digits = Math.min(8, Math.max(0, -Math.floor(Math.log10(step * 100) + 1e-9)));
     for (const mark of marks) {
-      const label = svgElement('text', { x: plot.left - 8, y: y(mark) + 4, 'text-anchor': 'end' });
+      const label = makeSvg('text', { x: plot.left - 8, y: y(mark) + 4, 'text-anchor': 'end' });
       label.textContent = `${(mark * 100).toFixed(digits)}%`;
       svg.append(
-        svgElement('line', {
+        makeSvg('line', {
           class: 'gridline',
           x1: plot.left,
           x2: plot.right,
@@ -202,11 +167,11 @@ export class Chart {
     }
     const every = Math.max(1, Math.ceil(years / Math.max(2, (plot.right - plot.left) / 60)));
     for (let i = 0; i < years; i += every) {
-      const label = svgElement('text', { x: x(i), y: height - 8, 'text-anchor': 'middle' });
+      const label = makeSvg('text', { x: x(i), y: height - 8, 'text-anchor': 'middle' });
       label.textContent = String(this.yearStart + i);
       svg.append(label);
     }
-    const crosshair = svgElement('line', {
+    const crosshair = makeSvg('line', {
       class: 'crosshair',
       y1: plot.top,
       y2: plot.bottom,
@@ -215,9 +180,9 @@ export class Chart {
     svg.append(crosshair);
 
     this.groups = new Map();
-    const labels = [];
+    const labels: { line: Line; y: number }[] = [];
     for (const line of lines) {
-      const group = svgElement('g', {});
+      const group = makeSvg('g', {});
       let path = '';
       let pen = 'M';
       line.values.forEach((value, i) => {
@@ -232,7 +197,7 @@ export class Chart {
         }
         pen = 'L';
       });
-      const stroke = svgElement('path', {
+      const stroke = makeSvg('path', {
         d: path,
         class: isDashed(line.slot) ? 'series-line dashed' : 'series-line',
       });
@@ -251,8 +216,8 @@ export class Chart {
     labels.length = Math.min(labels.length, Math.floor((plot.bottom - plot.top) / LABEL_GAP));
     spread(labels, plot.top, plot.bottom);
     for (const { line, y: labelY } of labels) {
-      const group = svgElement('g', {});
-      const key = svgElement('line', {
+      const group = makeSvg('g', {});
+      const key = makeSvg('line', {
         class: 'key',
         x1: plot.right + 6,
         x2: plot.right + 16,
@@ -260,7 +225,7 @@ export class Chart {
         y2: labelY,
       });
       key.style.stroke = seriesColor(line.slot);
-      const text = svgElement('text', { class: 'end-label', x: plot.right + 21, y: labelY + 4 });
+      const text = makeSvg('text', { class: 'end-label', x: plot.right + 21, y: labelY + 4 });
       const room = Math.floor((right - 24) / 7.2);
       text.textContent =
         line.label.length > room ? `${line.label.slice(0, room - 1)}…` : line.label;
@@ -270,22 +235,20 @@ export class Chart {
         this.focus(line.id);
       });
       group.addEventListener('contextmenu', (event) => {
-        if (line.toggles) {
+        if (line.toggles !== null) {
           event.preventDefault();
           event.stopPropagation();
-          this.onToggle(line.id);
+          this.onToggle(line.toggles);
         }
       });
       svg.append(group);
       this.groups.get(line.id)?.push(group);
     }
 
-    const tooltip = document.createElement('div');
-    tooltip.className = 'tooltip';
+    const tooltip = make('div', 'tooltip');
     tooltip.hidden = true;
 
-    /** @param {number | null} index */
-    const showYear = (index) => {
+    const showYear = (index: number | null) => {
       this.cursor = index;
       tooltip.hidden = index === null;
       crosshair.setAttribute('visibility', index === null ? 'hidden' : 'visible');
@@ -301,8 +264,7 @@ export class Chart {
       tooltip.style.right = onLeft ? `${width - x(index) + 14}px` : 'auto';
     };
 
-    /** @param {MouseEvent} event */
-    const locate = (event) => {
+    const locate = (event: MouseEvent) => {
       const box = svg.getBoundingClientRect();
       const px = event.clientX - box.left;
       const py = event.clientY - box.top;
@@ -314,7 +276,7 @@ export class Chart {
       const clamped = Math.min(years - 1, Math.max(0, position));
       const before = Math.floor(clamped);
       const after = Math.min(years - 1, before + 1);
-      let nearest = null;
+      let nearest: Line | null = null;
       let best = HOVER_DISTANCE;
       for (const line of lines) {
         const a = line.values[before] ?? line.values[after] ?? null;
@@ -353,9 +315,9 @@ export class Chart {
     });
     svg.addEventListener('contextmenu', (event) => {
       const { nearest } = locate(event);
-      if (nearest?.toggles) {
+      if (nearest && nearest.toggles !== null) {
         event.preventDefault();
-        this.onToggle(nearest.id);
+        this.onToggle(nearest.toggles);
       }
     });
     svg.addEventListener('keydown', (event) => {
@@ -381,13 +343,12 @@ export class Chart {
     this.highlight();
   }
 
-  /** @param {string} id */
-  focus(id) {
+  private focus(id: string): void {
     this.focused.add(id);
     this.highlight();
   }
 
-  highlight() {
+  private highlight(): void {
     for (const [id, groups] of this.groups) {
       const dimmed = this.focused.size > 0 && !this.focused.has(id) && this.active !== id;
       for (const group of groups) {
@@ -397,33 +358,25 @@ export class Chart {
     }
   }
 
-  /**
-   * @param {HTMLElement} tooltip
-   * @param {number} index
-   */
-  fillTooltip(tooltip, index) {
-    const heading = document.createElement('div');
-    heading.textContent = String(this.yearStart + index);
+  private fillTooltip(tooltip: HTMLElement, index: number): void {
     const shown = this.lines
       .filter(
         (line) => this.focused.size === 0 || this.focused.has(line.id) || line.id === this.active,
       )
       .sort((a, b) => (b.values[index] ?? -Infinity) - (a.values[index] ?? -Infinity));
     const rows = shown.slice(0, MAX_TOOLTIP_ROWS).map((line) => {
-      const row = document.createElement('div');
-      row.className = line.id === this.active ? 'row active' : 'row';
-      const value = document.createElement('strong');
-      value.textContent = formatShare(line.values[index] ?? null);
-      const label = document.createElement('span');
-      label.textContent = `${line.label} (${formatGames(line.games[index] ?? 0, line.gamesExact)})`;
-      row.append(swatch(line.slot), value, label);
+      const row = make('div', line.id === this.active ? 'row active' : 'row');
+      const games = formatGames(line.games[index] ?? 0, line.gamesExact);
+      row.append(
+        swatch(line.slot),
+        make('strong', '', formatShare(line.values[index] ?? null)),
+        make('span', '', `${line.label} (${games})`),
+      );
       return row;
     });
-    tooltip.replaceChildren(heading, ...rows);
+    tooltip.replaceChildren(make('div', '', String(this.yearStart + index)), ...rows);
     if (shown.length > rows.length) {
-      const more = document.createElement('div');
-      more.textContent = `and ${shown.length - rows.length} more`;
-      tooltip.append(more);
+      tooltip.append(make('div', '', `and ${shown.length - rows.length} more`));
     }
   }
 }

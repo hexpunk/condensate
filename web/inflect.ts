@@ -95,9 +95,7 @@ function possibleLemmas(word: string): string[] {
     add('ing', '', 'e');
     add('ed', '', 'e');
     add('es', '', 'e');
-    if (!word.endsWith('ss')) {
-      add('s', '');
-    }
+    add('s', '');
   }
   return stems.filter(
     (stem) => stem.length >= 3 && /[aeiouy]/.test(stem) && regularForms(stem).includes(word),
@@ -128,7 +126,7 @@ export async function inflections(
     }
     forms = regularForms(best);
   }
-  return [...new Set(forms)].map((form) => {
+  return forms.map((form) => {
     if (word === lower) {
       return form;
     }

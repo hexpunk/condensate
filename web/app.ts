@@ -1,11 +1,18 @@
-import { Chart, formatGames, formatShare, swatch } from './chart.js';
-import { Engine, MAX_SMOOTHING } from './engine.ts';
+import { Chart, formatGames, formatShare, swatch } from './chart.ts';
+import { make } from './dom.ts';
+import { Engine, MAX_SMOOTHING, sum } from './engine.ts';
+import type { Game, QueryOptions, Series } from './engine.ts';
+import { MANIFEST_PATH } from './gold.ts';
+import type { Manifest } from './gold.ts';
 
-/** @typedef {import('./engine.ts').Series} Series */
-/** @typedef {import('./engine.ts').Game} Game */
-/** @typedef {import('./gold.ts').Manifest} Manifest */
-/** @typedef {{ series: Series, id: string, slot: number, parent: string | null }} Entry */
-/** @typedef {{ content: string, yearStart: number, yearEnd: number, smoothing: number, caseInsensitive: boolean }} State */
+type State = QueryOptions & { content: string };
+
+/** A line on the chart. */
+interface Entry {
+  series: Series;
+  /** The series this is a part of, when that is split. */
+  parent: Series | null;
+}
 
 const DEFAULT_CONTENT = 'Zombie,Dungeon,Simulator,Escape';
 const DEFAULT_YEAR_START = 2006;
@@ -14,13 +21,7 @@ const SMOOTHING_CHOICES = [0, 1, 2, 3, 4, 5, 10, 20, 50];
 const MAX_RANGES = 5;
 const PAGE_SIZE = 100;
 
-/**
- * @template {HTMLElement} T
- * @param {string} id
- * @param {new () => T} type
- * @returns {T}
- */
-function byId(id, type) {
+function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   const element = document.getElementById(id);
   if (!(element instanceof type)) {
     throw new Error(`#${id} is missing`);
@@ -28,26 +29,8 @@ function byId(id, type) {
   return element;
 }
 
-/**
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} name
- * @param {string} [className]
- * @param {string} [text]
- * @returns {HTMLElementTagNameMap[K]}
- */
-function make(name, className = '', text = '') {
-  const element = document.createElement(name);
-  element.className = className;
-  element.textContent = text;
-  return element;
-}
-
-/**
- * Loads a gold file. The folder's name changes with its contents, so files can be cached for good.
- * @param {string} path
- * @returns {Promise<unknown>}
- */
-async function loadGold(path) {
+/** Loads a gold file. The folder's name changes with its contents, so files can be cached for good. */
+async function loadGold(path: string): Promise<unknown> {
   const response = await fetch(`${document.body.dataset['gold']}/${path}`);
   if (!response.ok) {
     throw new Error(`${path} returned ${response.status}`);
@@ -68,29 +51,19 @@ const table = byId('table', HTMLTableElement);
 
 const chart = new Chart(byId('chart', HTMLElement), toggle);
 
-/** @type {Engine} */
-let engine;
-/** @type {State} */
-let state;
-/** @type {Series[]} */
-let series = [];
-/** The combined lines currently split into their parts. @type {Set<string>} */
-let expanded = new Set();
+let engine: Engine;
+let state: State;
+let series: Series[] = [];
+/** The terms of combined lines that are split into their parts. */
+let expanded = new Set<string>();
 /** The years on the chart, which lag behind the form while a search loads. */
 let shownYears = { start: 0, end: 0 };
 /** What is being loaded, so that a slow search can't replace a newer one. */
 let latestSearch = 0;
 
-/** @returns {State} */
-function stateFromUrl() {
+function stateFromUrl(): State {
   const params = new URLSearchParams(location.search);
-  /**
-   * @param {string} name
-   * @param {number} fallback
-   * @param {number} min
-   * @param {number} max
-   */
-  const number = (name, fallback, min, max) => {
+  const number = (name: string, fallback: number, min: number, max: number) => {
     const value = parseInt(params.get(name) ?? '', 10);
     return Math.min(max, Math.max(min, Number.isNaN(value) ? fallback : value));
   };
@@ -105,7 +78,7 @@ function stateFromUrl() {
   };
 }
 
-function fillForm() {
+function fillForm(): void {
   contentInput.value = state.content;
   yearStartInput.value = String(state.yearStart);
   yearEndInput.value = String(state.yearEnd);
@@ -117,12 +90,11 @@ function fillForm() {
   smoothingInput.value = String(state.smoothing);
 }
 
-/** @param {string[]} messages */
-function showNotices(messages) {
+function showNotices(messages: string[]) {
   notices.replaceChildren(...messages.map((message) => make('p', '', message)));
 }
 
-async function load() {
+async function load(): Promise<void> {
   const search = ++latestSearch;
   fillForm();
   document.title = state.content ? `${state.content} - Condensate` : 'Condensate';
@@ -156,84 +128,68 @@ async function load() {
   results.classList.remove('loading');
 }
 
-/** Every line, merged or split, with a fixed colour slot. @returns {Entry[]} */
-function entries() {
-  let slot = 0;
-  return series.flatMap(
-    /** @returns {Entry[]} */ (item) => {
-      if (!expanded.has(item.term)) {
-        return [{ series: item, id: item.term, slot: slot++, parent: null }];
-      }
-      return item.children.map((child) => ({
-        series: child,
-        id: `${item.term}\n${child.term}`,
-        slot: slot++,
-        parent: item.term,
-      }));
-    },
+/** Every line on the chart, merged or split. */
+function entries(): Entry[] {
+  return series.flatMap((item): Entry[] =>
+    expanded.has(item.term)
+      ? item.children.map((child) => ({ series: child, parent: item }))
+      : [{ series: item, parent: null }],
   );
 }
 
-/** Splits a combined line, or merges the parts back. @param {string} id */
-function toggle(id) {
-  const term = id.split('\n')[0] ?? id;
+/** Splits a combined line, or merges the parts back. */
+function toggle(term: string): void {
   if (!expanded.delete(term)) {
     expanded.add(term);
   }
   render();
 }
 
-function render() {
+function render(): void {
   const all = entries();
   chart.update(
-    all.map(({ series: item, id, slot, parent }) => ({
-      id,
+    all.map(({ series: item, parent }, slot) => ({
+      id: `${parent?.term ?? ''}\n${item.term}`,
       label: item.label,
       slot,
       values: item.values,
       games: item.games,
       gamesExact: item.gamesExact,
-      toggles: parent !== null || item.children.length > 0,
+      toggles: parent?.term ?? (item.children.length > 0 ? item.term : null),
     })),
     shownYears.start,
   );
 
-  const rows = [];
-  let previousParent = null;
-  for (const entry of all) {
-    if (entry.parent !== null && entry.parent !== previousParent) {
-      const parent = series.find((item) => item.term === entry.parent);
-      if (parent) {
-        rows.push(termRow(parent, null, 'Merge'));
-      }
+  const rows: HTMLElement[] = [];
+  let previousParent: Series | null = null;
+  for (const [slot, { series: item, parent }] of all.entries()) {
+    if (parent && parent !== previousParent) {
+      rows.push(termRow(parent, null, 'Merge'));
     }
-    previousParent = entry.parent;
-    const row = termRow(
-      entry.series,
-      entry.slot,
-      entry.series.children.length > 0 ? 'Split' : null,
-    );
-    row.classList.toggle('child', entry.parent !== null);
+    previousParent = parent;
+    const row = termRow(item, slot, item.children.length > 0 ? 'Split' : null);
+    row.classList.toggle('child', parent !== null);
     rows.push(row);
   }
   termList.replaceChildren(...rows);
   renderTable(all);
 }
 
-/**
- * Divides the years into ranges holding roughly equal numbers of games.
- * @param {number[]} games
- */
-function yearRanges(games) {
-  const total = games.reduce((sum, count) => sum + count, 0);
-  /** @type {{ from: number, to: number, count: number }[]} */
-  const ranges = [];
+interface YearRange {
+  from: number;
+  to: number;
+  count: number;
+}
+
+/** Divides the years into ranges holding roughly equal numbers of games. */
+function yearRanges(games: number[]) {
+  const total = sum(games);
+  const ranges: YearRange[] = [];
   let seen = 0;
-  /** @type {{ from: number, to: number, count: number } | null} */
-  let current = null;
-  games.forEach((count, i) => {
+  let current: YearRange | null = null;
+  for (const [i, count] of games.entries()) {
     if (count === 0) {
-      return;
+      continue;
     }
     const year = shownYears.start + i;
     current ??= { from: year, to: year, count: 0 };
@@ -244,19 +200,14 @@ function yearRanges(games) {
       ranges.push(current);
       current = null;
     }
-  });
+  }
   if (current) {
     ranges.push(current);
   }
   return { total, ranges };
 }
 
-/**
- * @param {Series} item
- * @param {number | null} slot
- * @param {string | null} toggleLabel
- */
-function termRow(item, slot, toggleLabel) {
+function termRow(item: Series, slot: number | null, toggleLabel: string | null) {
   const row = make('li');
   const head = make('div', 'term');
   if (slot !== null) {
@@ -267,13 +218,7 @@ function termRow(item, slot, toggleLabel) {
   const panel = make('div', 'games');
   panel.hidden = true;
 
-  /**
-   * @param {string} text
-   * @param {number} from
-   * @param {number} to
-   * @param {number} count
-   */
-  const addChip = (text, from, to, count) => {
+  const addChip = (text: string, from: number, to: number, count: number) => {
     const chip = make('button', 'chip', text);
     chip.type = 'button';
     chip.title = formatGames(count, item.gamesExact);
@@ -323,15 +268,13 @@ function termRow(item, slot, toggleLabel) {
   return row;
 }
 
-/**
- * @param {HTMLElement} panel
- * @param {Series} item
- * @param {number} from
- * @param {number} to
- * @param {number} count How many games to expect.
- */
-function openGames(panel, item, from, to, count) {
-  let games = engine.listGames(item.texts, from, to);
+function openGames(panel: HTMLElement, item: Series, from: number, to: number, count: number) {
+  const years = item.games.flatMap((matches, i) => {
+    const year = shownYears.start + i;
+    return matches > 0 && year >= from && year <= to ? [year] : [];
+  });
+  const listGames = () => engine.listGames(item.texts, years, count <= PAGE_SIZE);
+  let games = listGames();
   const status = make('p', '', 'Loading…');
   const list = make('ol');
   const more = make('button', 'chip', 'Show more');
@@ -342,19 +285,18 @@ function openGames(panel, item, from, to, count) {
   const showPage = async () => {
     more.disabled = true;
     try {
-      const page = [];
+      const page: HTMLElement[] = [];
       let finished = false;
       while (page.length < PAGE_SIZE && !finished) {
         const next = await games.next();
-        if (next.done) {
-          finished = true;
-        } else {
+        if (!next.done) {
           page.push(gameRow(next.value));
         }
+        finished =
+          next.done === true || (item.gamesExact && list.children.length + page.length >= count);
       }
       list.append(...page);
       const now = list.children.length;
-      finished ||= item.gamesExact && now >= count;
       status.textContent = finished
         ? `${formatGames(now, true)}${now === 1 ? '' : ', oldest first'}`
         : `First ${now.toLocaleString()} of ${formatGames(count, item.gamesExact)}, oldest first`;
@@ -363,7 +305,7 @@ function openGames(panel, item, from, to, count) {
     } catch (error) {
       console.error(error);
       // A generator that failed is finished, so start the list again.
-      games = engine.listGames(item.texts, from, to);
+      games = listGames();
       list.replaceChildren();
       status.textContent = 'The games couldn’t be loaded.';
       more.textContent = 'Try again';
@@ -375,8 +317,7 @@ function openGames(panel, item, from, to, count) {
   void showPage();
 }
 
-/** @param {Game} game */
-function gameRow(game) {
+function gameRow(game: Game) {
   const row = make('li');
   const date = make('time', '', game.releaseDate);
   date.dateTime = game.releaseDate;
@@ -388,8 +329,7 @@ function gameRow(game) {
   return row;
 }
 
-/** @param {Entry[]} all */
-function renderTable(all) {
+function renderTable(all: Entry[]) {
   const head = make('thead');
   const headRow = make('tr');
   for (const label of ['Year', ...all.map((entry) => entry.series.label)]) {
@@ -412,15 +352,16 @@ function renderTable(all) {
   table.replaceChildren(head, body);
 }
 
-function submit() {
+function submit(): void {
   if (!form.reportValidity()) {
     return;
   }
-  const years = [Number(yearStartInput.value), Number(yearEndInput.value)].sort((a, b) => a - b);
+  const from = Number(yearStartInput.value);
+  const to = Number(yearEndInput.value);
   state = {
     content: contentInput.value.trim(),
-    yearStart: years[0] ?? engine.firstYear,
-    yearEnd: years[1] ?? engine.lastYear,
+    yearStart: Math.min(from, to),
+    yearEnd: Math.max(from, to),
     smoothing: Number(smoothingInput.value),
     caseInsensitive: caseInput.checked,
   };
@@ -452,8 +393,8 @@ window.addEventListener('popstate', () => {
   void load();
 });
 
-async function start() {
-  const manifest = /** @type {Manifest} */ (await loadGold('manifest.json'));
+async function start(): Promise<void> {
+  const manifest = (await loadGold(MANIFEST_PATH)) as Manifest;
   engine = new Engine(manifest, loadGold);
   for (const input of [yearStartInput, yearEndInput]) {
     input.min = String(engine.firstYear);

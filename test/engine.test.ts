@@ -60,7 +60,8 @@ async function appIds(
   start: number,
   end: number,
 ): Promise<number[]> {
-  return (await Array.fromAsync(from.listGames(texts, start, end))).map((game) => game.appId);
+  const years = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  return (await Array.fromAsync(from.listGames(texts, years))).map((game) => game.appId);
 }
 
 test('uses the Pacific date and skips unreleased games', () => {
@@ -145,18 +146,25 @@ test('lists games in release order', async () => {
 
 test('loads the games of a common word a page at a time', async () => {
   const count = PAGE_GAMES * 2 + 5;
-  const { engine: large, loaded } = build([
+  const games = [
     ...Array.from({ length: count }, (_, i): [number, string, string] => [
       i + 1,
       'The Game',
       `${2018 + Math.floor(i / PAGE_GAMES)}-06-01`,
     ]),
-    [9000, 'The Goat', '2020-07-01'],
-  ]);
-  assert.equal((await large.listGames(['The Game'], 2018, 2020).next()).value.appId, 1);
+    [9000, 'The Goat', '2020-07-01'] satisfies [number, string, string],
+  ];
+  const { engine: large, loaded } = build(games);
+  assert.equal((await large.listGames(['The Game'], [2018, 2019, 2020]).next()).value.appId, 1);
   assert.equal(loaded.length, 1);
   assert.equal((await appIds(large, ['The Game'], 2018, 2020)).length, count);
   assert.equal(loaded.length, 3);
+  const { engine: fresh, loaded: freshLoads } = build(games);
+  await fresh.listGames(['The Game'], [2018, 2020], true).next();
+  assert.deepEqual(
+    freshLoads.map((path) => path.split('-')[1]),
+    ['0.json', '1.json', '2.json'],
+  );
   assert.deepEqual(await appIds(large, ['The Game'], 2020, 2020), [401, 402, 403, 404, 405]);
   assert.deepEqual(await appIds(large, ['The Goat'], 2018, 2020), [9000]);
   assert.match(loaded.at(-1) ?? '', /^names\//);
@@ -180,6 +188,13 @@ test('handles words that are also object properties', async () => {
     (await odd.search('constructor', { ...options, yearEnd: 2020 })).series[0]?.games,
     [1],
   );
+});
+
+test('loads only 1-gram data for a one-word search', async () => {
+  const { engine: small, loaded } = build([[1, 'Goat Farm', '2020-01-02']]);
+  await small.search('Goat', { ...options, yearEnd: 2020 });
+  assert.equal(loaded.length, 1);
+  assert.match(loaded[0] ?? '', /^chart\/1\//);
 });
 
 test('reports missing and invalid terms without losing the rest', async () => {

@@ -23,7 +23,6 @@ if (games.length < total * MIN_COMPLETENESS) {
 
 const db = new DatabaseSync(BRONZE_PATH);
 db.exec(`
-  PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS app (
     app_id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -49,7 +48,7 @@ const upsert = db.prepare(`
     last_seen = excluded.last_seen
 `);
 for (const game of games) {
-  upsert.run(game.appid, game.name, JSON.stringify(game.release), startedAt, startedAt);
+  upsert.run(game.appId, game.name, JSON.stringify(game.release), startedAt, startedAt);
 }
 db.prepare('INSERT INTO crawl VALUES (?, ?, ?, ?)').run(
   startedAt,
@@ -57,6 +56,6 @@ db.prepare('INSERT INTO crawl VALUES (?, ?, ?, ?)').run(
   total,
   games.length,
 );
-db.exec('COMMIT; PRAGMA wal_checkpoint(TRUNCATE);');
+db.exec('COMMIT');
 db.close();
 console.log(`Wrote ${BRONZE_PATH}`);

@@ -10,8 +10,6 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "noUncheckedIndexedAccess": true,
-    "allowJs": true,
-    "checkJs": true,
     "skipLibCheck": true
   },
   "include": ["src", "test", "web"]

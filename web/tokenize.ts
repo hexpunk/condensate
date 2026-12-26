@@ -18,29 +18,22 @@ const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
 /** Splits text into phrases, each a list of case-preserved tokens. N-grams never cross phrases. */
 export function tokenizePhrases(text: string): string[][] {
   const normalized = text.replace(TRADEMARKS, ' ').normalize('NFKC').replace(APOSTROPHES, "'");
-  const phrases: string[][] = [];
-  let phrase: string[] = [];
+  const phrases: string[][] = [[]];
   for (const match of normalized.matchAll(LEXER)) {
     const groups = match.groups ?? {};
     if (groups['separator'] !== undefined) {
-      if (phrase.length > 0) {
-        phrases.push(phrase);
-        phrase = [];
-      }
+      phrases.push([]);
     } else if (UNSPACED_SCRIPT.test(match[0])) {
       for (const part of segmenter.segment(match[0])) {
         if (part.isWordLike) {
-          phrase.push(part.segment);
+          phrases.at(-1)?.push(part.segment);
         }
       }
     } else {
-      phrase.push(match[0]);
+      phrases.at(-1)?.push(match[0]);
     }
   }
-  if (phrase.length > 0) {
-    phrases.push(phrase);
-  }
-  return phrases;
+  return phrases.filter((phrase) => phrase.length > 0);
 }
 
 /** Lists the n-grams of every length up to MAX_N, as tokens, with repeats. */

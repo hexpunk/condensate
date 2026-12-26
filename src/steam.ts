@@ -4,6 +4,7 @@ const QUERY_URL = 'https://api.steampowered.com/IStoreQueryService/Query/v1/';
 const PAGE_SIZE = 1000;
 const SORT_BY_APP_ID = 2;
 const MAX_ATTEMPTS = 6;
+const CONCURRENCY = 4;
 
 /** Release info exactly as Steam sends it. Every field is optional. Times are Unix seconds. */
 export interface SteamRelease {
@@ -18,7 +19,7 @@ export interface SteamRelease {
 }
 
 export interface SteamGame {
-  appid: number;
+  appId: number;
   name: string;
   release: SteamRelease;
 }
@@ -45,6 +46,7 @@ async function fetchPage(start: number): Promise<{ total: number; games: SteamGa
 
   for (let attempt = 1; ; attempt++) {
     let problem: string;
+    let retryable = true;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (res.ok) {
@@ -56,7 +58,7 @@ async function fetchPage(start: number): Promise<{ total: number; games: SteamGa
           const games = items
             .filter((item) => item.success === 1)
             .map((item) => ({
-              appid: item.appid,
+              appId: item.appid,
               name: item.name ?? '',
               release: item.release ?? {},
             }));
@@ -65,17 +67,13 @@ async function fetchPage(start: number): Promise<{ total: number; games: SteamGa
         problem = 'an incomplete response';
       } else {
         problem = `HTTP ${res.status}`;
-        if (res.status !== 429 && res.status < 500) {
-          throw new Error(`Steam rejected the request at offset ${start}: ${problem}`, {
-            cause: 'fatal',
-          });
-        }
+        retryable = res.status === 429 || res.status >= 500;
       }
     } catch (error) {
-      if (error instanceof Error && error.cause === 'fatal') {
-        throw error;
-      }
       problem = String(error);
+    }
+    if (!retryable) {
+      throw new Error(`Steam rejected the request at offset ${start}: ${problem}`);
     }
     if (attempt === MAX_ATTEMPTS) {
       throw new Error(`Steam kept failing at offset ${start}: ${problem}`);
@@ -87,10 +85,9 @@ async function fetchPage(start: number): Promise<{ total: number; games: SteamGa
 /** Fetches every game listed on the Steam store, including unreleased ones. */
 export async function fetchAllGames(
   onProgress: (fetched: number, total: number) => void,
-  concurrency = 4,
 ): Promise<{ total: number; games: SteamGame[] }> {
   const first = await fetchPage(0);
-  const games = new Map(first.games.map((game) => [game.appid, game]));
+  const games = new Map(first.games.map((game) => [game.appId, game]));
   let next = PAGE_SIZE;
   onProgress(games.size, first.total);
 
@@ -100,11 +97,11 @@ export async function fetchAllGames(
       next += PAGE_SIZE;
       const page = await fetchPage(start);
       for (const game of page.games) {
-        games.set(game.appid, game);
+        games.set(game.appId, game);
       }
       onProgress(games.size, first.total);
     }
   }
-  await Promise.all(Array.from({ length: concurrency }, worker));
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   return { total: first.total, games: [...games.values()] };
 }
