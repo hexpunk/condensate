@@ -420,6 +420,30 @@ test.each([
   expect((await find(content)).notices).toStrictEqual(messages);
 });
 
+test.each([
+  ['(Goat - Gaot)', ['No game names contain “Gaot” with that capitalization.']],
+  [
+    '(Gaot + Fram)',
+    [
+      'No game names contain “Gaot” with that capitalization.',
+      'No game names contain “Fram” with that capitalization.',
+    ],
+  ],
+  ['(Goat / (Gaot + Gaot))', ['No game names contain “Gaot” with that capitalization.']],
+  [
+    '((* Nope) * 2 + Goat)',
+    ['No game name from 2020–2022 has a word right before “Nope” with that capitalization.'],
+  ],
+])('names each part of "%s" that found nothing', async (content, messages) => {
+  expect((await find(content)).notices).toStrictEqual(messages);
+});
+
+test('draws terms that differ only in capitalization once when case-insensitive', async () => {
+  const { series } = await find('Goat, goat, GOAT', { caseInsensitive: true });
+  expect(series).toHaveLength(1);
+  expect((await find('Goat, GOAT')).series).toHaveLength(2);
+});
+
 test('reports missing and invalid terms without losing the rest', async () => {
   const { series, notices } = await find('Goat, Nope, a b c');
   expect(series).toHaveLength(1);

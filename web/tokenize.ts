@@ -11,6 +11,8 @@ const ACUTE = /´/g;
 const APOSTROPHES = /[‘’ʼ`]/g;
 /** NFKC would split these into digits and a slash, turning 2½ into 21⁄2, so they skip it. */
 const FRACTIONS = /([¼½¾⅐-⅟↉])/u;
+/** Ask for emoji or text style, or make a keycap: they change how a character looks, not the word. */
+const PRESENTATION = /[\uFE0E\uFE0F\u20E3]/gu;
 
 /** A smiley standing alone, like :) or ;-P, or a <3. */
 export const SMILEY = /(?<!\S)(?:[:;=]['-]?[()DPpOo3/\\|]|<3)(?!\S)/u;
@@ -18,36 +20,39 @@ export const SMILEY = /(?<!\S)(?:[:;=]['-]?[()DPpOo3/\\|]|<3)(?!\S)/u;
 /**
  * In order: an acronym (S.T.A.L.K.E.R), a word with inner apostrophes or number punctuation
  * (Don't, 40,000, v2.0, 3:33) or a leading "Re:" (Re:Legend, Re;Birth), an ampersand, or a
- * separator that ends a phrase.
+ * separator that ends a phrase. Words start with a letter or digit, so stray accents aren't words.
  * Hyphens only end a phrase when they touch a space: "Half-Life" is one phrase, "Ys -Origin-" is two.
  */
 const WORD_OR_SEPARATOR =
-  /(?<acronym>(?:\p{L}\.)+\p{L}(?![\p{L}\p{M}\p{N}]))|(?<word>(?:(?<![\p{L}\p{M}\p{N}])(?:[Rr][Ee][:;])+)?[\p{L}\p{M}\p{N}]+(?:(?:'|(?<=\p{N})[.,:](?=\p{N}))[\p{L}\p{M}\p{N}]+)*)|(?<and>&)|(?<separator>[;|/\\()[\]{}<>~•·・–—―「」『』【】]|(?<=\s)-|-(?=\s))/u;
+  /(?<acronym>(?:\p{L}\.)+\p{L}(?![\p{L}\p{M}\p{N}]))|(?<word>(?:(?<![\p{L}\p{M}\p{N}])(?:[Rr][Ee][:;])+)?[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:(?:'|(?<=\p{N})[.,:](?=\p{N}))[\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*)|(?<and>&)|(?<separator>[;|/\\()[\]{}<>~•·・–—―「」『』【】〜《》〈〉⟨⟩〔〕〖〗]|(?<=\s)[-‐]|[-‐](?=\s))/u;
 const LEXER = new RegExp(`${SMILEY.source}|${WORD_OR_SEPARATOR.source}`, 'gu');
 
 const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
 
-/** Splits text into phrases, each a list of case-preserved tokens. N-grams never cross phrases. */
-export function tokenizePhrases(text: string): string[][] {
-  const normalized = text
+/** Evens out characters that look alike or mean the same, as in full-width ＡＢＣ or ’. */
+export function normalize(text: string): string {
+  return text
     .replace(TRADEMARKS, ' ')
+    .replace(PRESENTATION, '')
     .replace(ACUTE, "'")
     .split(FRACTIONS)
     .map((part, i) => (i % 2 === 1 ? part : part.normalize('NFKC')))
     .join('')
     .replace(APOSTROPHES, "'");
+}
+
+/** Splits text into phrases, each a list of case-preserved tokens. N-grams never cross phrases. */
+export function tokenizePhrases(text: string): string[][] {
   const phrases: string[][] = [[]];
-  for (const match of normalized.matchAll(LEXER)) {
+  for (const match of normalize(text).matchAll(LEXER)) {
     const groups = match.groups ?? {};
     if (groups['separator'] !== undefined) {
       phrases.push([]);
     } else if (UNSPACED_SCRIPT.test(match[0])) {
-      for (const part of segmenter.segment(match[0])) {
-        if (part.isWordLike) {
-          phrases.at(-1)?.push(part.segment);
-        }
-      }
+      const words = [...segmenter.segment(match[0])].filter((part) => part.isWordLike);
+      // Alone, a mark like 々 isn't word-like, though it is one inside a name such as 神々の.
+      phrases.at(-1)?.push(...(words.length > 0 ? words.map((part) => part.segment) : [match[0]]));
     } else {
       phrases.at(-1)?.push(match[0]);
     }
@@ -96,5 +101,6 @@ export function tokenize(text: string): string[] {
 }
 
 export function fold(text: string): string {
-  return text.toLowerCase();
+  // The Turkish İ lower-cases to i and a combining dot.
+  return text.toLowerCase().replace(/i\u0307/g, 'i');
 }

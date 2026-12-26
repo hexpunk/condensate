@@ -1,4 +1,4 @@
-import { END, isEdge, MAX_N, SMILEY, START, tokenize, tokenizePhrases } from './tokenize.ts';
+import { END, isEdge, MAX_N, normalize, SMILEY, START, tokenizePhrases } from './tokenize.ts';
 
 export type Expr =
   | { type: 'ngram'; tokens: string[]; inflect: number | null }
@@ -11,56 +11,107 @@ export class QueryError extends Error {}
 interface Lexeme {
   kind: 'op' | 'text' | 'literal';
   value: string;
+  /** Where it is in the term, brackets included. */
+  start: number;
+  end: number;
 }
 
-/** Operators that can be searched as text, in [brackets] or as in C++, though no word contains them. */
+/**
+ * In order: a smiley, which can contain operators; [text in brackets]; an operator; text; and a
+ * bracket on its own. A hyphen or + is only an operator when it stands alone, so "Half-Life" and
+ * "Cave Story+" are text. So is * between letters, as in "Gal*Gun".
+ */
+const SYNTAX = new RegExp(
+  [
+    `(${SMILEY.source})`,
+    String.raw`\[([^\]]*)\]`,
+    String.raw`([()/]|(?<=^|[\s)\]])[-+](?=$|[\s([])|(?<!\p{L})\*|\*(?!\p{L}))`,
+    String.raw`((?:[^\s()/*+[\]]|\+|(?<=\p{L})\*(?=\p{L}))+)`,
+    String.raw`([[\]])`,
+  ].join('|'),
+  'gu',
+);
+/** Operators that can be text, as in [and/or] or C++, though no word contains them. */
 const OPERATOR_SYMBOLS = /[+/*()]/g;
+const EDGES = /_START_|_END_/gi;
+const INFLECTION = /_INF(?![\p{L}\p{M}\p{N}])/giu;
+const POS_TAG = /(^|[^_])_(NOUN|PROPN|VERB|ADJ|ADV|PRON|DET|ADP|NUM|CONJ|PRT|ROOT)_?$/;
+/** _START_ or _END_ missing an underscore, as in "_START The" or "Cat_END". */
+const BROKEN_EDGE = /(^|[^_])_(START|END)$|^(START|END)_$/i;
+const DIGIT = /^\p{N}$/u;
 
-const POS_TAG = /(^|[^_])_(NOUN|PROPN|VERB|ADJ|ADV|PRON|DET|ADP|NUM|CONJ|PRT|ROOT|START|END)_?$/;
-
-/** Splits a query on commas, leaving commas inside [brackets] alone. */
-export function splitQuery(content: string): string[] {
+/** Splits on commas, except those between digits, as in 40,000, and optionally in [brackets]. */
+function splitOnCommas(chars: string[], brackets: boolean): { terms: string[]; open: boolean } {
   const terms: string[] = [];
   let depth = 0;
   let current = '';
-  for (const char of content) {
-    if (char === ',' && depth === 0) {
+  for (const [i, char] of chars.entries()) {
+    const inNumber = DIGIT.test(chars[i - 1] ?? '') && DIGIT.test(chars[i + 1] ?? '');
+    if (char === ',' && depth === 0 && !inNumber) {
       terms.push(current);
       current = '';
       continue;
     }
-    if (char === '[') {
+    if (brackets && char === '[') {
       depth++;
-    } else if (char === ']') {
+    } else if (brackets && char === ']') {
       depth = Math.max(0, depth - 1);
     }
     current += char;
   }
   terms.push(current);
+  return { terms, open: depth > 0 };
+}
+
+/** Splits a query into its terms, at commas outside [brackets] and numbers. */
+export function splitQuery(content: string): string[] {
+  const chars = [...normalize(content)];
+  const bracketed = splitOnCommas(chars, true);
+  // An unclosed [ doesn't swallow the commas after it. Its own term reports it instead.
+  const { terms } = bracketed.open ? splitOnCommas(chars, false) : bracketed;
   return [
     ...new Set(terms.map((term) => term.trim().replace(/\s+/g, ' ')).filter((term) => term !== '')),
   ];
 }
 
-function lex(term: string): Lexeme[] {
+/** Splits a term into lexemes. Positions are in the returned text, where edges are spaced out. */
+function lex(term: string): { text: string; lexemes: Lexeme[] } {
+  // The space beside _START_ and _END_ is optional, and so is their capitalization.
+  const text = term.replace(EDGES, (edge) => ` ${edge.toUpperCase()} `);
   const lexemes: Lexeme[] = [];
-  // A hyphen is only an operator when it stands alone, so "Half-Life" stays a phrase.
-  const syntax = /\[([^\]]*)\]|([()+/*]|(?<=^|[\s)\]])-(?=$|[\s([]))|([^\s()+/*[\]]+)/;
-  // Smileys come first, because some contain operators.
-  const pattern = new RegExp(`(${SMILEY.source})|${syntax.source}`, 'gu');
-  // The space beside _START_ and _END_ is optional.
-  const spaced = term.replace(/_START_|_END_/g, ' $& ');
-  for (const match of spaced.matchAll(pattern)) {
-    const [, smiley, literal = smiley, op, text] = match;
+  for (const match of text.matchAll(SYNTAX)) {
+    const [whole, smiley, literal = smiley, op, word, bracket] = match;
+    const place = { start: match.index, end: match.index + whole.length };
     if (literal !== undefined) {
-      lexemes.push({ kind: 'literal', value: literal });
+      lexemes.push({ kind: 'literal', value: literal, ...place });
     } else if (op !== undefined) {
-      lexemes.push({ kind: 'op', value: op });
-    } else if (text !== undefined) {
-      lexemes.push({ kind: 'text', value: text });
+      lexemes.push({ kind: 'op', value: op, ...place });
+    } else if (word !== undefined) {
+      lexemes.push({ kind: 'text', value: word, ...place });
+    } else if (bracket === '[') {
+      throw new QueryError('a [ is not closed');
+    } else if (bracket === ']') {
+      throw new QueryError('a ] has no [ before it');
     }
   }
-  return lexemes;
+  return { text, lexemes };
+}
+
+function checkParentheses(lexemes: Lexeme[]): void {
+  let depth = 0;
+  for (const { kind, value } of lexemes) {
+    if (kind === 'op' && value === '(') {
+      depth++;
+    } else if (kind === 'op' && value === ')') {
+      depth--;
+      if (depth < 0) {
+        throw new QueryError('a ) has no ( before it');
+      }
+    }
+  }
+  if (depth > 0) {
+    throw new QueryError('a parenthesis is not closed');
+  }
 }
 
 /** Checks that _START_ and _END_ are in the right place and that the number of words is indexed. */
@@ -82,12 +133,14 @@ function checkPhrase(tokens: (string | null)[]): void {
 }
 
 class Parser {
+  readonly text: string;
   readonly lexemes: Lexeme[];
   position = 0;
   /** Symbols that were meant as text but that no word contains, so the search goes without them. */
   readonly ignored = new Set<string>();
 
-  constructor(lexemes: Lexeme[]) {
+  constructor(text: string, lexemes: Lexeme[]) {
+    this.text = text;
     this.lexemes = lexemes;
   }
 
@@ -125,9 +178,10 @@ class Parser {
 
   numberAt(position: number): number | null {
     const lexeme = this.lexemes[position];
-    return lexeme?.kind === 'text' && /^\d*\.?\d+$/.test(lexeme.value)
-      ? Number(lexeme.value)
-      : null;
+    // Thousands separators are allowed, as in 1,000.
+    const value =
+      lexeme?.kind === 'text' ? lexeme.value.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '') : '';
+    return /^\d*\.?\d+$/.test(value) ? Number(value) : null;
   }
 
   atom(): Expr {
@@ -144,50 +198,62 @@ class Parser {
   }
 
   phrase(): Expr {
+    const start = this.position;
     const tokens: (string | null)[] = [];
     let inflect: number | null = null;
+
+    const addWords = (text: string): void => {
+      const words = tokenizePhrases(text).flat();
+      if (words.length === 0 && /[\p{L}\p{N}]/u.test(text)) {
+        throw new QueryError(`“${text}” is not indexed as a word on its own`);
+      }
+      // Smileys like :) are the only words with these symbols.
+      const kept = words.join(' ');
+      for (const symbol of text.match(OPERATOR_SYMBOLS) ?? []) {
+        if (!kept.includes(symbol)) {
+          this.ignored.add(symbol);
+        }
+      }
+      tokens.push(...words);
+    };
+
+    // Text in brackets works like any other text, except that it has no operators.
+    const addPiece = (piece: string): void => {
+      if (isEdge(piece)) {
+        tokens.push(piece);
+        return;
+      }
+      if (BROKEN_EDGE.test(piece)) {
+        throw new QueryError('_START_ and _END_ need an underscore on each side');
+      }
+      if (POS_TAG.test(piece)) {
+        throw new QueryError('part-of-speech tags are not supported');
+      }
+      const markers = [...piece.matchAll(INFLECTION)];
+      const [marker] = markers;
+      if (markers.length > 1 || (marker !== undefined && inflect !== null)) {
+        throw new QueryError('only one _INF is allowed per phrase');
+      }
+      if (marker === undefined) {
+        addWords(piece);
+        return;
+      }
+      addWords(piece.slice(0, marker.index));
+      if (tokens.length === 0 || isEdge(tokens.at(-1) ?? null)) {
+        throw new QueryError('_INF goes right after a word');
+      }
+      inflect = tokens.length - 1;
+      addWords(piece.slice(marker.index + marker[0].length));
+    };
+
     for (;;) {
       const lexeme = this.lexemes[this.position];
       if (lexeme?.kind === 'literal') {
-        // No word contains _START_ or _END_, so they keep their meaning inside brackets.
-        for (const part of lexeme.value.split(/(_START_|_END_)/)) {
-          const phrases = isEdge(part) ? [[part]] : tokenizePhrases(part);
-          if (phrases.length > 1) {
-            throw new QueryError(
-              'n-grams don’t cross the symbols that split a name, like / and ( )',
-            );
-          }
-          const words = phrases.flat();
-          // Smileys like :) are the only words with these symbols.
-          const kept = words.join(' ');
-          for (const symbol of part.match(OPERATOR_SYMBOLS) ?? []) {
-            if (!kept.includes(symbol)) {
-              this.ignored.add(symbol);
-            }
-          }
-          tokens.push(...words);
+        for (const piece of lexeme.value.split(/\s+/).filter((part) => part !== '')) {
+          addPiece(piece);
         }
-      } else if (lexeme?.kind === 'text' && isEdge(lexeme.value)) {
-        tokens.push(lexeme.value);
       } else if (lexeme?.kind === 'text') {
-        let { value } = lexeme;
-        if (POS_TAG.test(value)) {
-          throw new QueryError('part-of-speech tags are not supported');
-        }
-        const hasInflection = value.endsWith('_INF');
-        if (hasInflection) {
-          value = value.slice(0, -'_INF'.length);
-        }
-        tokens.push(...tokenize(value));
-        if (hasInflection) {
-          if (inflect !== null) {
-            throw new QueryError('only one _INF is allowed per phrase');
-          }
-          if (tokens.length === 0 || isEdge(tokens.at(-1) ?? null)) {
-            throw new QueryError('_INF goes right after a word');
-          }
-          inflect = tokens.length - 1;
-        }
+        addPiece(lexeme.value);
       } else if (
         this.op() === '*' &&
         !(tokens.some((token) => !isEdge(token)) && this.numberAt(this.position + 1) !== null)
@@ -199,6 +265,10 @@ class Parser {
       }
       this.position++;
     }
+    if (this.position === start) {
+      throw new QueryError(this.missingPhrase(start));
+    }
+    this.checkBreaks(start);
     checkPhrase(tokens);
     const words = tokens.filter((token) => token !== null);
     if (words.length === tokens.length) {
@@ -209,26 +279,62 @@ class Parser {
     }
     return { type: 'wildcard', tokens };
   }
+
+  /** Explains why there is no phrase where one should be. */
+  private missingPhrase(start: number): string {
+    const previous = this.lexemes[start - 1];
+    const next = this.lexemes[start];
+    const isOp = (lexeme: Lexeme | undefined, value: string) =>
+      lexeme?.kind === 'op' && lexeme.value === value;
+    if (isOp(previous, '(') && isOp(next, ')')) {
+      return 'the parentheses are empty';
+    }
+    const operator = [previous, next].find(
+      (lexeme) => lexeme?.kind === 'op' && lexeme.value !== '(' && lexeme.value !== ')',
+    );
+    return operator
+      ? `${operator.value} needs a phrase on each side`
+      : 'there is no word to search for';
+  }
+
+  /**
+   * Names are split into phrases at symbols like / ; | ~, and n-grams never cross them, so neither
+   * can a search. The phrase is checked as typed, since a lexeme alone can hide a break, as in
+   * "Ys -Origin", where the hyphen only counts with the space before it.
+   */
+  private checkBreaks(start: number): void {
+    let typed = '';
+    for (let i = start; i < this.position; i++) {
+      const lexeme = this.lexemes[i];
+      const previous = this.lexemes[i - 1];
+      if (lexeme === undefined) {
+        continue;
+      }
+      if (i > start && previous !== undefined) {
+        typed += this.text.slice(previous.end, lexeme.start) || ' ';
+      }
+      // A wildcard stands for a word.
+      typed +=
+        lexeme.kind === 'op' ? 'x' : lexeme.value.replace(EDGES, ' ').replace(INFLECTION, '');
+    }
+    if (tokenizePhrases(typed).length > 1) {
+      throw new QueryError(
+        'n-grams don’t cross the symbols that split a name, like / ; | ~ and ( )',
+      );
+    }
+  }
 }
 
 /** Reads a search term, and lists the symbols in it that are searched without, like the + in C++. */
 export function readTerm(term: string): { expr: Expr; ignored: string[] } {
-  const parser = new Parser(lex(term));
-  try {
-    const expr = parser.sum();
-    if (parser.position < parser.lexemes.length) {
-      throw new QueryError('an operator is missing or out of place');
-    }
-    return { expr, ignored: [...parser.ignored] };
-  } catch (error) {
-    // Like Google, guess whether symbols are operators. "C++" has them attached and doesn't
-    // parse as arithmetic, so search the text instead.
-    if (error instanceof QueryError && /[+/]/.test(term) && !/[()[\]*_]|\s[+/]|[+/]\s/.test(term)) {
-      const text = new Parser([{ kind: 'literal', value: term }]);
-      return { expr: text.phrase(), ignored: [...text.ignored] };
-    }
-    throw error;
+  const { text, lexemes } = lex(normalize(term));
+  checkParentheses(lexemes);
+  const parser = new Parser(text, lexemes);
+  const expr = parser.sum();
+  if (parser.position < lexemes.length) {
+    throw new QueryError('an operator is missing or out of place');
   }
+  return { expr, ignored: [...parser.ignored] };
 }
 
 export function parseTerm(term: string): Expr {

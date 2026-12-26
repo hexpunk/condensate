@@ -13,7 +13,7 @@ import {
 } from './index-format.ts';
 import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './index-format.ts';
 import { inflections } from './inflect.ts';
-import { parseTerm, QueryError, readTerm, splitQuery } from './parse.ts';
+import { QueryError, readTerm, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
 import { fold, isEdge, ngramsOf, tokenizePhrases, wordsOf } from './tokenize.ts';
 
@@ -80,6 +80,8 @@ interface Evaluated {
   values: (number | null)[];
   /** The n-grams used, one group for each phrase in the expression. */
   groups: Group[];
+  /** The phrases that matched nothing. */
+  missing: Leaf[];
 }
 
 /** Where the games with a common word are. */
@@ -116,14 +118,25 @@ function ignoredNote(term: string, symbols: string[]): string {
   return `Names are indexed without ${list}, so “${term}” is searched without ${pronoun}.`;
 }
 
-/** Explains why a search found nothing. */
-function notFound(term: string, options: QueryOptions): string {
-  const words = term.replace(/_START_|_END_/g, ' ').replace(/_INF\b/g, '');
+/** A phrase written out the way it could be searched for, as in "Craft_INF Simulator". */
+function phraseText(expr: Leaf): string {
+  return expr.tokens
+    .map((token, i) => {
+      if (token === null) {
+        return '*';
+      }
+      return expr.type === 'ngram' && expr.inflect === i ? `${token}_INF` : token;
+    })
+    .join(' ');
+}
+
+/** Explains why a phrase found nothing. */
+function notFound(term: string, expr: Leaf, options: QueryOptions): string {
+  const words = wordsOf(expr.tokens).join(' ');
   const suffix =
     options.caseInsensitive || words.toLowerCase() === words.toUpperCase()
       ? ''
       : ' with that capitalization';
-  const expr = parseTerm(term);
   if (expr.type !== 'wildcard') {
     return `No game names contain “${term}”${suffix}.`;
   }
@@ -338,10 +351,10 @@ export class Engine {
   /** Smooths each n-gram first and combines afterwards, so ratios aren't dominated by empty years. */
   private async evaluate(expr: Expr, options: QueryOptions): Promise<Evaluated> {
     if (expr.type === 'scale') {
-      const { values, groups } = await this.evaluate(expr.left, options);
+      const { values, ...rest } = await this.evaluate(expr.left, options);
       return {
         values: values.map((value) => (value === null ? null : value * expr.factor)),
-        groups,
+        ...rest,
       };
     }
     if (expr.type !== 'binary') {
@@ -349,6 +362,7 @@ export class Engine {
       return {
         values: this.shares(expr.tokens, group.occurrences, options),
         groups: [group],
+        missing: group.ngrams.length === 0 ? [expr] : [],
       };
     }
     const [left, right] = await Promise.all([
@@ -369,15 +383,28 @@ export class Engine {
           return b === 0 ? null : a / b;
       }
     });
-    return { values, groups: [...left.groups, ...right.groups] };
+    return {
+      values,
+      groups: [...left.groups, ...right.groups],
+      missing: [...left.missing, ...right.missing],
+    };
   }
 
   private clip<T>(values: T[], options: QueryOptions): T[] {
     return values.slice(options.yearStart - this.firstYear, options.yearEnd - this.firstYear + 1);
   }
 
-  private async series(term: string, expr: Expr, options: QueryOptions): Promise<Series | null> {
-    const { values, groups } = await this.evaluate(expr, options);
+  /** The series for a term, and notices for each part of it that found nothing. */
+  private async series(
+    term: string,
+    expr: Expr,
+    options: QueryOptions,
+  ): Promise<(Series | string)[]> {
+    const { values, groups, missing } = await this.evaluate(expr, options);
+    const composed = expr.type === 'binary' || expr.type === 'scale';
+    const notices = composed
+      ? [...new Set(missing.map((part) => notFound(phraseText(part), part, options)))]
+      : missing.map((part) => notFound(term, part, options));
     // An n-gram used twice, as in (a / (a + b)), only counts once towards the games.
     const distinct = [
       ...new Map(
@@ -386,7 +413,7 @@ export class Engine {
     ].filter((group) => group.ngrams.length > 0);
     const first = distinct[0];
     if (!first) {
-      return null;
+      return notices;
     }
     const ngrams = distinct.flatMap((group) => group.ngrams);
     const base = {
@@ -397,8 +424,8 @@ export class Engine {
       gamesExact: distinct.length === 1 && first.gamesExact,
       texts: [...new Set(ngrams.flatMap((ngram) => ngram.texts))],
     };
-    if (expr.type === 'binary' || expr.type === 'scale') {
-      return { ...base, type: 'composition', children: [] };
+    if (composed) {
+      return [{ ...base, type: 'composition', children: [] }, ...notices];
     }
     const single = (ngram: Ngram): Series => ({
       label: ngram.text,
@@ -411,33 +438,41 @@ export class Engine {
       children: [],
     });
     if (first.type === 'ngram') {
-      return {
-        ...base,
-        label: options.caseInsensitive ? (ngrams[0]?.text ?? term) : term,
-        type: 'ngram',
-        children: [],
-      };
+      return [
+        {
+          ...base,
+          label: options.caseInsensitive ? (ngrams[0]?.text ?? term) : term,
+          type: 'ngram',
+          children: [],
+        },
+      ];
     }
-    return {
-      ...base,
-      label: first.type === 'case-insensitive' ? `${term} (All)` : term,
-      type: first.type,
-      children: ngrams.slice(0, TOP_REPLACEMENTS).map(single),
-    };
+    return [
+      {
+        ...base,
+        label: first.type === 'case-insensitive' ? `${term} (All)` : term,
+        type: first.type,
+        children: ngrams.slice(0, TOP_REPLACEMENTS).map(single),
+      },
+    ];
   }
 
   async search(
     content: string,
     options: QueryOptions,
   ): Promise<{ series: Series[]; notices: string[] }> {
-    const terms = splitQuery(content);
+    const split = splitQuery(content);
+    // Terms that differ only in capitalization would draw the same line twice.
+    const terms = options.caseInsensitive
+      ? split.filter((term, i) => split.findIndex((other) => fold(other) === fold(term)) === i)
+      : split;
     const results = (
       await Promise.all(
         terms.slice(0, MAX_TERMS).map(async (term) => {
           try {
             const { expr, ignored } = readTerm(term);
-            const found = (await this.series(term, expr, options)) ?? notFound(term, options);
-            return ignored.length === 0 ? [found] : [found, ignoredNote(term, ignored)];
+            const found = await this.series(term, expr, options);
+            return ignored.length === 0 ? found : [...found, ignoredNote(term, ignored)];
           } catch (error) {
             if (error instanceof QueryError) {
               return [`Couldn’t search “${term}”: ${error.message}.`];

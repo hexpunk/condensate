@@ -6,22 +6,28 @@ measured against the number of names instead, so `_START_ The` is the percentage
 
 | Search | Meaning |
 |---|---|
-| `Zombie, Escape Room` | Compare several words or two-word phrases (up to 12) |
+| `Zombie, Escape Room` | Compare several words or two-word phrases (up to 12). Commas between digits stay in the number, as in `Warhammer 40,000` |
 | `* Simulator` | The ten most common replacements for `*` within the chosen years |
 | `*`, `* *` | The ten most common words, or two-word phrases, within the chosen years |
 | `Craft_INF` | Every inflection: Craft, Crafts, Crafted, Crafting. Common adjectives work too: Strong, Stronger, Strongest |
-| `_START_ The`, `Escape Room _END_` | Names that start or end with a word or two. The space is optional, and `*` and `_INF` work here too |
-| `(Cat + Cats)`, `(War - World War)` | Add or subtract |
+| `_START_ The`, `Escape Room _END_` | Names that start or end with a word or two. The space is optional, and `*` and `_INF` work here too. `_START_`, `_END_` and `_INF` can be lower case |
+| `(Cat + Cats)`, `(War - World War)` | Add or subtract. `+` and `-` need a space on each side, so `Cave Story+` and `Half-Life` are text |
 | `(Dungeon / Dungeons)` | Divide |
 | `(Goat * 10)` | Multiply by a number |
-| `[C++]` | Stop symbols from acting as operators. Names are indexed without `+` and `*`, so these are left out of the search, and the page says so. `/` and `( )` split a name into separate phrases, so a search can't cross them. Brackets also protect commas, as in `_START_ [40,000]`, and smileys inside parentheses, as in `([:)] + [:D])`. `_START_` and `_END_` still work inside |
+| `[C++]` | Stop symbols from acting as operators. Names are indexed without `+` and `*`, so these are left out of the search, and the page says so. Brackets also protect commas and smileys inside parentheses, as in `([:)] + [:D])`. `_START_`, `_END_` and `_INF` still work inside |
 
+- Names are split into phrases at symbols like `/ ; | ~ ( ) [ ] 「」 ・`, at dashes with a space beside them
+  and at `-` touching a space, as in "Ys -Origin-". A 2-gram never crosses one, so the page says so when a
+  search does, as in `STEINS;GATE`.
+- `*` between two letters is text, as in `Gal*Gun`. Anywhere else it is a wildcard or multiplies.
+- Full-width symbols typed with a Chinese or Japanese keyboard, like `（` `＋` `，`, work like their usual forms.
 - Searches are case-sensitive unless **Case-insensitive** is ticked. It applies to every kind of search. With
   `*` and `_INF`, all capitalizations of a phrase count as one result.
 - **Smoothing** of 1 averages each year with one year on either side. The average is cut short at the ends
   of the chosen range. Combined searches smooth each part before doing the arithmetic.
 - Click a line to focus it, and double-click to reset. Right-click a combined line to split or merge it,
   or use the button in the list below the chart.
+- A combined search says which of its parts found nothing, as in `(Zombie - Zombei)`.
 - Wildcards, inflections and combined searches can match one game in several ways. The page says "up to" for
   their game counts, because finding the exact number would mean loading every game. The percentages are
   not affected.

@@ -49,10 +49,13 @@ date, it had passed when the latest crawl started, and the game isn't marked as 
 - **Tokens** keep their capitalization. Trademark signs are dropped. Contractions, possessives, numbers,
   times, fractions and acronyms stay whole (`Assassin's`, `40,000`, `3:33`, `2½`, `S.T.A.L.K.E.R`). So do words starting
   with "Re:" or "Re;" and no space (`Re:Legend`). Smileys standing alone are words (`:)`, `<3`).
-  Hyphenated words are split. `&` is a word, and other punctuation is ignored. Chinese, Japanese and
-  Thai text is split into words with `Intl.Segmenter`. The rules are in `web/tokenize.ts`.
-- **2-grams** don't cross brackets, slashes or spaced dashes, so "Anna - Extended Edition" has no "Anna
-  Extended". They do cross colons and commas, so "Warhammer 40,000: Rogue Trader" has "40,000 Rogue".
+  Hyphenated words are split. `&` is a word, and other punctuation is ignored. Words start with a
+  letter or digit, so emoji, including their invisible style marks, and stray accents like `¯` are not
+  words. Chinese, Japanese and Thai text is split into words with `Intl.Segmenter`. The rules are in
+  `web/tokenize.ts`.
+- **Case-insensitive** matching lower-cases words, and treats the Turkish `İ` as `i`.
+- **2-grams** don't cross brackets, slashes, `; | ~ •`, CJK brackets and wave dashes like `〜`, or spaced
+  dashes, so "Anna - Extended Edition" has no "Anna Extended". They do cross colons and commas, so "Warhammer 40,000: Rogue Trader" has "40,000 Rogue".
 - **The start and end** of each name are stored as n-grams of its first and last words, such as `_START_ Half`
   and `_START_ Half Life`. They are kept apart from the others and don't count towards their totals.
 

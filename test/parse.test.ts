@@ -6,8 +6,14 @@ import type { Expr } from '../web/parse.ts';
 const word = (...tokens: string[]): Expr => ({ type: 'ngram', tokens, inflect: null });
 const wildcard = (...tokens: (string | null)[]): Expr => ({ type: 'wildcard', tokens });
 
-test('splits on commas outside brackets', () => {
-  expect(splitQuery(' a , [40,000],b  c,,a')).toStrictEqual(['a', '[40,000]', 'b c']);
+test.each([
+  [' a , [40,000],b  c,,a', ['a', '[40,000]', 'b c']],
+  ['Warhammer 40,000, Goat', ['Warhammer 40,000', 'Goat']],
+  ['1,000,000 Zombies,2, 3', ['1,000,000 Zombies', '2', '3']],
+  ['[Cat, Dog', ['[Cat', 'Dog']],
+  ['Zombie，Escape', ['Zombie', 'Escape']],
+])('splits "%s" on commas outside brackets and numbers', (content, terms) => {
+  expect(splitQuery(content)).toStrictEqual(terms);
 });
 
 const searches: [string, Expr][] = [
@@ -30,10 +36,21 @@ const searches: [string, Expr][] = [
   ['* *', wildcard(null, null)],
   ['* 2', wildcard(null, '2')],
   ['(Goat * 10)', { type: 'scale', left: word('Goat'), factor: 10 }],
+  ['(Goat*10)', { type: 'scale', left: word('Goat'), factor: 10 }],
+  ['(Goat * 1,000)', { type: 'scale', left: word('Goat'), factor: 1000 }],
   // Symbols that are text
   ['Half-Life', word('Half', 'Life')],
   ['C++', word('C')],
   ['[C++]', word('C')],
+  ['C++ Simulator', word('C', 'Simulator')],
+  ['HTR+ Slot', word('HTR', 'Slot')],
+  ['Cave Story+ _END_', word('Cave', 'Story', '_END_')],
+  ['(Cat+Cats)', word('Cat', 'Cats')],
+  ['Gal*Gun', word('Gal', 'Gun')],
+  ['神 々', word('神', '々')],
+  ['-Origin-', word('Origin')],
+  ['Warhammer 40,000', word('Warhammer', '40,000')],
+  ['（Cat ＋ Cats）', { type: 'binary', op: '+', left: word('Cat'), right: word('Cats') }],
   ['½ Life', word('½', 'Life')],
   // Smileys
   ['10mg :)', word('10mg', ':)')],
@@ -43,6 +60,8 @@ const searches: [string, Expr][] = [
   // Inflections
   ['Craft _INF', { type: 'ngram', tokens: ['Craft'], inflect: 0 }],
   ['_START_ Craft_INF', { type: 'ngram', tokens: ['_START_', 'Craft'], inflect: 1 }],
+  ['Craft_INF!', { type: 'ngram', tokens: ['Craft'], inflect: 0 }],
+  ['[Craft_INF Simulator]', { type: 'ngram', tokens: ['Craft', 'Simulator'], inflect: 0 }],
   // The start and end of a name
   ['_START_ The', word('_START_', 'The')],
   ['Escape Room _END_', word('Escape', 'Room', '_END_')],
@@ -63,6 +82,8 @@ test.each([
   ['_START_The', '_START_ The'],
   ['The_END_', 'The _END_'],
   ['_START_Craft_INF', '_START_ Craft_INF'],
+  ['_start_ craft_inf', '_START_ craft_INF'],
+  ['Cat _End_', 'Cat _END_'],
   ['Craft_INF_END_', 'Craft_INF _END_'],
   ['_START_*', '_START_ *'],
   ['_START_[40,000]', '_START_ [40,000]'],
@@ -75,9 +96,26 @@ test.each([
 test.each([
   ['one two three', /one or two words/],
   ['_START_ A B C', /one or two words/],
-  ['a +', /no word/],
+  ['a +', /\+ needs a phrase on each side/],
+  ['+ a', /\+ needs a phrase on each side/],
+  ['(a / )', /\/ needs a phrase on each side/],
+  ['()', /parentheses are empty/],
   ['_START_', /no word/],
   ['(a + b', /not closed/],
+  ['Cat (Dog', /parenthesis is not closed/],
+  ['Cat)', /\) has no \(/],
+  ['[Cat', /\[ is not closed/],
+  ['Cat]', /\] has no \[/],
+  ['_START The', /underscore on each side/],
+  ['Cat_END', /underscore on each side/],
+  ['Cat_INF_INF', /only one _INF/],
+  ['STEINS;GATE', /don’t cross/],
+  ['Ys -Origin', /don’t cross/],
+  ['II – Definitive', /don’t cross/],
+  ['Cat|Dog', /don’t cross/],
+  ['Garden ~Carmina', /don’t cross/],
+  ['オットー・カリウス', /don’t cross/],
+  ['_START_ Cat;Dog', /don’t cross/],
   ['run_VERB', /part-of-speech/],
   ['* run_INF', /cannot be combined/],
   ['_INF Craft', /right after a word/],
@@ -90,7 +128,7 @@ test.each([
   ['_START_ The _END_', /only one/],
   ['[and/or]', /don’t cross/],
   ['[Goat (Farm)]', /don’t cross/],
-  ['a/b/c/', /don’t cross/],
+  ['a/b/c/', /\/ needs a phrase on each side/],
 ])('explains why it cannot search for "%s"', (term, message) => {
   expect(() => parseTerm(term)).toThrow(message);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
+import { fold, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
 
 const cases: [string, string[][]][] = [
   ["Tom Clancy's Rainbow Six® Siege X", [['Tom', "Clancy's", 'Rainbow', 'Six', 'Siege', 'X']]],
@@ -32,6 +32,15 @@ const cases: [string, string[][]][] = [
   ['Monkey Island 2½', [['Monkey', 'Island', '2½']]],
   ['东方 Project', [['东方', 'Project']]],
   ['!!!', []],
+  ['✈️Velocity Wings✈️', [['Velocity', 'Wings']]],
+  ['Road 96 🛣️', [['Road', '96']]],
+  ['❤️', []],
+  ['Count 1️⃣', [['Count', '1']]],
+  ['Meme ¯ Supreme', [['Meme', 'Supreme']]],
+  ['Touhou 〜 Unfinished', [['Touhou'], ['Unfinished']]],
+  ['FRONT 《Alpha》', [['FRONT'], ['Alpha']]],
+  ['Alpha 〈Beta〉 ⟨Gamma⟩', [['Alpha'], ['Beta'], ['Gamma']]],
+  ['Guide ‐Planets', [['Guide'], ['Planets']]],
 ];
 
 const texts = (ngrams: string[][]) => ngrams.map((ngram) => ngram.join(' '));
@@ -51,4 +60,13 @@ test('lists n-grams within phrases, and at the start and end of a name', () => {
 
 test.each(cases)('tokenizes %s', (name, expected) => {
   expect(tokenizePhrases(name)).toStrictEqual(expected);
+});
+
+test.each([
+  ['İnvasion', 'invasion'],
+  ['EXPERİENCE', 'experience'],
+  ['Masterpıece', 'masterpıece'],
+  ['ΠΟΛΙΣ', 'πολις'],
+])('folds %s to %s', (word, folded) => {
+  expect(fold(word)).toBe(folded);
 });
