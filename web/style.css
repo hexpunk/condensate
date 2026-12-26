@@ -62,8 +62,20 @@ header {
 
 h1 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  /* Only fonts that come with the system, so there is nothing to download. */
+  font:
+    900 26px/1.2 'Arial Black',
+    'Helvetica Neue',
+    Roboto,
+    Verdana,
+    'DejaVu Sans',
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-shadow:
+    0 -1px var(--dark),
+    0 2px 3px rgb(0 0 0 / 0.5);
 }
 
 header p,
