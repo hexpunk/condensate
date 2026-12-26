@@ -78,6 +78,8 @@ test.each([
   ['* run_INF', /cannot be combined/],
   ['_INF Craft', /right after a word/],
   ['_START_ _INF The', /right after a word/],
+  ['Craft _END_ _INF', /right after a word/],
+  ['Craft_END__INF', /right after a word/],
   ['The _START_', /goes before/],
   ['_END_ The', /goes before/],
   ['A _START_ B', /goes before/],

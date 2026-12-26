@@ -161,7 +161,7 @@ class Parser {
           if (inflect !== null) {
             throw new QueryError('only one _INF is allowed per phrase');
           }
-          if (tokens.every(isEdge)) {
+          if (tokens.length === 0 || isEdge(tokens.at(-1) ?? null)) {
             throw new QueryError('_INF goes right after a word');
           }
           inflect = tokens.length - 1;
