@@ -31,7 +31,7 @@ const UNSPACED_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
 
 /** Evens out characters that look alike or mean the same, as in full-width ＡＢＣ or ’. */
-export function normalize(text: string): string {
+function normalize(text: string): string {
   return text
     .replace(TRADEMARKS, ' ')
     .replace(PRESENTATION, '')

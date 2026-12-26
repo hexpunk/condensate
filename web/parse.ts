@@ -379,7 +379,3 @@ export function readTerm(term: string): { expr: Expr; ignored: string[] } {
   }
   return { expr, ignored: [...parser.ignored] };
 }
-
-export function parseTerm(term: string): Expr {
-  return readTerm(term).expr;
-}

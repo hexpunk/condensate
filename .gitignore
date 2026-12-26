@@ -5,3 +5,6 @@ node_modules/
 
 # Screenshots of failed browser tests
 /browser/failures/
+
+# Worktrees of Claude Code subagents
+/.claude/worktrees/

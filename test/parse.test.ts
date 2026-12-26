@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { inflections } from '../web/inflect.ts';
-import { parseTerm, splitQuery } from '../web/parse.ts';
+import { readTerm, splitQuery } from '../web/parse.ts';
 import type { Expr } from '../web/parse.ts';
 
 const word = (...tokens: string[]): Expr => ({ type: 'ngram', tokens, inflect: null });
@@ -88,7 +88,7 @@ const searches: [string, Expr][] = [
 ];
 
 test.each(searches)('reads "%s"', (term, expected) => {
-  expect(parseTerm(term)).toStrictEqual(expected);
+  expect(readTerm(term).expr).toStrictEqual(expected);
 });
 
 test.each([
@@ -103,7 +103,7 @@ test.each([
   ['[_START_The]', '_START_ The'],
   ['(_START_The + The_END_)', '(_START_ The + The _END_)'],
 ])('reads "%s" as "%s"', (glued, spaced) => {
-  expect(parseTerm(glued)).toStrictEqual(parseTerm(spaced));
+  expect(readTerm(glued)).toStrictEqual(readTerm(spaced));
 });
 
 test.each([
@@ -114,6 +114,9 @@ test.each([
   ['(a / )', /\/ needs a phrase on each side/],
   ['()', /parentheses are empty/],
   ['_START_', /no word/],
+  // The engine never passes an empty term, but readTerm can still be given one.
+  ['', /no word/],
+  ['   ', /no word/],
   ['(a + b', /not closed/],
   ['Cat (Dog', /parenthesis is not closed/],
   ['Cat)', /\) has no \(/],
@@ -154,7 +157,7 @@ test.each([
   ['(Cats (Dogs))', /operator is missing/],
   ['(Cats * 2 Dogs)', /operator is missing/],
 ])('explains why it cannot search for "%s"', (term, message) => {
-  expect(() => parseTerm(term)).toThrow(message);
+  expect(() => readTerm(term)).toThrow(message);
 });
 
 const vocabulary = new Set(['craft', 'zombie', 'hop', 'strong', 'big', 'scary', 'hunt', 'for']);
