@@ -40,27 +40,30 @@ const POS_TAG = /(^|[^_])_(NOUN|PROPN|VERB|ADJ|ADV|PRON|DET|ADP|NUM|CONJ|PRT|ROO
 const BROKEN_EDGE = /(^|[^_])_(START|END)$|^(START|END)_$/i;
 const DIGIT = /^\p{N}$/u;
 
-/** Splits on commas, except those between digits, as in 40,000, and optionally in [brackets]. */
+/**
+ * Splits on commas, except those between digits, as in 40,000, and optionally in [brackets].
+ * Brackets end at the first ], as they do in lex(), so they don't nest.
+ */
 function splitOnCommas(chars: string[], brackets: boolean): { terms: string[]; open: boolean } {
   const terms: string[] = [];
-  let depth = 0;
+  let inside = false;
   let current = '';
   for (const [i, char] of chars.entries()) {
     const inNumber = DIGIT.test(chars[i - 1] ?? '') && DIGIT.test(chars[i + 1] ?? '');
-    if (char === ',' && depth === 0 && !inNumber) {
+    if (char === ',' && !inside && !inNumber) {
       terms.push(current);
       current = '';
       continue;
     }
     if (brackets && char === '[') {
-      depth++;
+      inside = true;
     } else if (brackets && char === ']') {
-      depth = Math.max(0, depth - 1);
+      inside = false;
     }
     current += char;
   }
   terms.push(current);
-  return { terms, open: depth > 0 };
+  return { terms, open: inside };
 }
 
 /** Splits a query into its terms, at commas outside [brackets] and numbers. */

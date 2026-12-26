@@ -41,7 +41,9 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
 
 - `npm run dev` serves the page at http://localhost:8080 and reloads it as you edit. It needs a search index, so run
   `npm run data` first.
-- `npm test` runs the tests with Vitest.
+- `npm test` runs the tests with Vitest. `test/properties.test.ts` searches random names and queries full of unusual
+  characters, a hundred of each per property. For a deeper check, `RUNS=10000 npx vitest run test/properties.test.ts`
+  runs more, in about 6 minutes. A failure prints the smallest example it found.
 - `npm run test:browser` runs the site in headless Firefox and tests what's on the page, in about 10 seconds.
   It searches a small set of made-up games in `browser/fixture.ts`, so it doesn't need a crawl. It uses the Firefox
   at `/usr/bin/firefox`, or the one in the `FIREFOX` environment variable. Screenshots of failed tests go in

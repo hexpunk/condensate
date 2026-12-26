@@ -456,3 +456,14 @@ test('searches for twelve terms at most', async () => {
   expect(series.map((item) => item.label)).toStrictEqual(terms.slice(0, 12));
   expect(notices).toStrictEqual(['Only the first 12 phrases are shown.']);
 });
+
+test('a wildcard finds nothing, without failing, when no name has that many words', async () => {
+  const { engine: short } = build([[1, 'Goat', '2020-01-01']]);
+  const { series, notices } = await short.search('* *, _START_ * *, * * _END_', {
+    ...options,
+    yearStart: 2020,
+    yearEnd: 2020,
+  });
+  expect(series).toStrictEqual([]);
+  expect(notices).toHaveLength(3);
+});

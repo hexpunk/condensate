@@ -12,6 +12,9 @@ test.each([
   ['1,000,000 Zombies,2, 3', ['1,000,000 Zombies', '2', '3']],
   ['[Cat, Dog', ['[Cat', 'Dog']],
   ['Zombie，Escape', ['Zombie', 'Escape']],
+  // A bracket ends at the first ], as the lexer reads it.
+  ['[Goat, [VR], Cat', ['[Goat, [VR]', 'Cat']],
+  ['[a [b, c] d, e]', ['[a [b, c] d', 'e]']],
 ])('splits "%s" on commas outside brackets and numbers', (content, terms) => {
   expect(splitQuery(content)).toStrictEqual(terms);
 });

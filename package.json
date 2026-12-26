@@ -22,6 +22,7 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@fast-check/vitest": "^0.6.2",
     "@types/node": "^26.6.12",
     "prettier": "^3.10.3",
     "puppeteer-core": "^25.19.0",

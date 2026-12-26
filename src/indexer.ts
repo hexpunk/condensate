@@ -25,6 +25,7 @@ import type {
   YearCounts,
 } from '../web/index-format.ts';
 import {
+  END,
   fold,
   hasUnspacedScript,
   isEdge,
@@ -219,7 +220,18 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     files.set(path, chartShard(list));
   }
 
-  for (const [path, list] of Map.groupBy(sorted, (ngram) => topPath(ngram.tokens))) {
+  // Likewise for the most common n-grams of each kind, as in "* *" when no name has two words.
+  const tops = new Map<string, Ngram[]>();
+  for (let n = 1; n <= MAX_N; n++) {
+    const words = Array.from({ length: n }, () => null);
+    for (const phrase of [words, [START, ...words], [...words, END]]) {
+      tops.set(topPath(phrase), []);
+    }
+  }
+  for (const ngram of sorted) {
+    tops.get(topPath(ngram.tokens))?.push(ngram);
+  }
+  for (const [path, list] of tops) {
     const top = new Set([
       ...topNgrams(list, years),
       ...topNgrams(byCase(list).map(mergeCase), years).flatMap((merged) => merged.variants),
