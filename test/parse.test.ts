@@ -25,6 +25,7 @@ test('reads operators and precedence', () => {
 
 test('tells wildcards from multiplication', () => {
   expect(parseTerm('The *')).toStrictEqual({ type: 'wildcard', tokens: ['The', null] });
+  expect(parseTerm('* *')).toStrictEqual({ type: 'wildcard', tokens: [null, null] });
   expect(parseTerm('* 2')).toStrictEqual({ type: 'wildcard', tokens: [null, '2'] });
   expect(parseTerm('(Goat * 10)')).toStrictEqual({ type: 'scale', left: word('Goat'), factor: 10 });
 });
@@ -37,7 +38,6 @@ test('guesses when symbols are text', () => {
 
 test('explains what it cannot search', () => {
   expect(() => parseTerm('one two three')).toThrow(/one or two words/);
-  expect(() => parseTerm('* *')).toThrow(/only one \*/);
   expect(() => parseTerm('* run_INF')).toThrow(/cannot be combined/);
   expect(() => parseTerm('run_VERB')).toThrow(/part-of-speech/);
   expect(() => parseTerm('(a + b')).toThrow(/not closed/);

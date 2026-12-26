@@ -3,7 +3,7 @@
  *
  *   manifest.json           built into index.html
  *   common.json             the words that have files in common/
- *   top.json                yearly counts for a bare * search
+ *   top/<n>.json            yearly counts for a search of only wildcards, like * or * *
  *   chart/<n>/<shard>.json  yearly counts of n-grams of length n containing the words whose hash is <shard>
  *   names/<shard>.json      the games containing those words, except common words
  *   common/<word>-<page>.json  the games containing one common word, a page at a time
@@ -72,8 +72,10 @@ export const MANIFEST_PATH = 'manifest.json';
 /** A list of every CommonWord. */
 export const COMMON_PATH = 'common.json';
 
-/** A ChartShard of every word among the TOP_REPLACEMENTS most common for some range of years. */
-export const TOP_PATH = 'top.json';
+/** A ChartShard of every n-gram among the TOP_REPLACEMENTS most common for some range of years. */
+export function topPath(n: number): string {
+  return `top/${n}.json`;
+}
 
 export function chartPath(n: number, shard: string): string {
   return `chart/${n}/${shard}.json`;

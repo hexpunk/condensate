@@ -12,41 +12,40 @@ import {
   PAGE_GAMES,
   SHARD_NAMES,
   shardOf,
-  TOP_PATH,
   TOP_REPLACEMENTS,
+  topPath,
 } from '../web/gold.ts';
-import type { ChartShard, CommonWord, Manifest, NameBlock } from '../web/gold.ts';
-import { fold, hasUnspacedScript, MAX_N, tokenizePhrases } from '../web/tokenize.ts';
-import { GOLD_DIR, SILVER_PATH } from './paths.ts';
+import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from '../web/gold.ts';
+import { fold, hasUnspacedScript, MAX_N, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
+import { BRONZE_PATH, GOLD_DIR } from './paths.ts';
+import { releaseDate } from './steam.ts';
+import type { SteamGame, SteamRelease } from './steam.ts';
 
 type GoldFile = Manifest | CommonWord[] | ChartShard | NameBlock;
 
 interface Game {
-  app_id: number;
+  appId: number;
   name: string;
-  release_date: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Counted from the first year of the data. */
   year: number;
 }
 
 interface Ngram {
   text: string;
   n: number;
-  /** Per year, as is gamesPerYear. */
+  /** Per year. */
   occurrences: number[];
-  gamesPerYear: number[];
   /** Positions in release order. */
-  games: number[];
+  games: Set<number>;
 }
 
-function subtract(a: number[], b: number[]): number[] {
-  return a.map((value, i) => value - (b[i] ?? 0));
-}
-
-/** Finds the words that make the top ten for at least one range of years. */
-function topWords(unigrams: Ngram[], years: number): Ngram[] {
-  // Most common first. The sort keeps equal words in alphabetical order, so whichever word is met
+/** Finds the n-grams that make the top ten for at least one range of years. */
+function topNgrams(ngrams: Ngram[], years: number): Ngram[] {
+  // Most common first. The sort keeps equal n-grams in alphabetical order, so whichever is met
   // first wins a tie, exactly as when the page ranks them.
-  const words = unigrams
+  const ranked = ngrams
     .map((ngram) => {
       let total = 0;
       const running = [0, ...ngram.occurrences.map((count) => (total += count))];
@@ -57,7 +56,7 @@ function topWords(unigrams: Ngram[], years: number): Ngram[] {
   for (let from = 0; from < years; from++) {
     for (let to = from + 1; to <= years; to++) {
       const best: { ngram: Ngram; count: number }[] = [];
-      for (const { ngram, running, total } of words) {
+      for (const { ngram, running, total } of ranked) {
         const toBeat = best[TOP_REPLACEMENTS - 1]?.count ?? 0;
         if (total <= toBeat) {
           break;
@@ -74,70 +73,78 @@ function topWords(unigrams: Ngram[], years: number): Ngram[] {
       }
     }
   }
-  return unigrams.filter((ngram) => found.has(ngram));
+  return ngrams.filter((ngram) => found.has(ngram));
 }
 
-/** Packs the silver tables into the files the page loads, keyed by path. */
-export function buildGold(silver: DatabaseSync): Map<string, GoldFile> {
-  const { crawled_at: crawledAt } = silver.prepare('SELECT crawled_at FROM meta').get() as {
-    crawled_at: number;
-  };
-  const games = silver
-    .prepare('SELECT * FROM game ORDER BY release_date, app_id')
-    .all() as unknown as Game[];
-  const firstYear = games[0]?.year;
-  const lastYear = games.at(-1)?.year;
-  if (firstYear === undefined || lastYear === undefined) {
-    throw new Error('The silver data has no games in it.');
-  }
-  const years = lastYear - firstYear + 1;
-  const noCounts = (): number[] => Array.from({ length: years }, () => 0);
-  const yearOf = (game: number): number => (games[game]?.year ?? firstYear) - firstYear;
+/** Lists the games that have a name and were out as of `now`, in release order. */
+function releasedGames(source: SteamGame[], now: number): Omit<Game, 'year'>[] {
+  return source
+    .flatMap(({ appId, name, release }) => {
+      const date = releaseDate(release, now);
+      return date === null || name.trim() === '' ? [] : [{ appId, name: name.trim(), date }];
+    })
+    .sort((a, b) => (a.date === b.date ? a.appId - b.appId : a.date < b.date ? -1 : 1));
+}
 
-  const ngrams = new Map<number, Ngram>();
-  for (const row of silver.prepare('SELECT id, n, text FROM ngram').iterate()) {
-    const { id, n, text } = row as { id: number; n: number; text: string };
-    ngrams.set(id, { text, n, occurrences: noCounts(), gamesPerYear: noCounts(), games: [] });
+/** Turns the games Steam lists into the files the page loads, keyed by path. */
+export function buildGold(source: SteamGame[], crawledAt: number): Map<string, GoldFile> {
+  const released = releasedGames(source, crawledAt);
+  const yearIn = (date: string | undefined): number => Number(date?.slice(0, 4));
+  const firstYear = yearIn(released[0]?.date);
+  const years = yearIn(released.at(-1)?.date) - firstYear + 1;
+  if (Number.isNaN(years)) {
+    throw new Error('None of the games in the bronze data are released.');
   }
-  for (const row of silver.prepare('SELECT * FROM ngram_year').iterate()) {
-    const counts = row as { ngram_id: number; year: number; occurrences: number; games: number };
-    const ngram = ngrams.get(counts.ngram_id);
-    if (ngram) {
-      ngram.occurrences[counts.year - firstYear] = counts.occurrences;
-      ngram.gamesPerYear[counts.year - firstYear] = counts.games;
+  const games: Game[] = released.map((game) => ({ ...game, year: yearIn(game.date) - firstYear }));
+  const noCounts = (): number[] => Array.from({ length: years }, () => 0);
+  const add = (counts: number[], year: number, amount: number): void => {
+    counts[year] = (counts[year] ?? 0) + amount;
+  };
+
+  const ngrams = new Map<string, Ngram>();
+  const totals = Array.from({ length: MAX_N }, noCounts);
+  for (const [position, { name, year }] of games.entries()) {
+    for (const tokens of ngramsOf(tokenizePhrases(name))) {
+      const text = tokens.join(' ');
+      let ngram = ngrams.get(text);
+      if (!ngram) {
+        ngram = { text, n: tokens.length, occurrences: noCounts(), games: new Set() };
+        ngrams.set(text, ngram);
+      }
+      ngram.games.add(position);
+      add(ngram.occurrences, year, 1);
+      add(totals[tokens.length - 1] ?? [], year, 1);
     }
-  }
-  const positions = new Map(games.map((game, i) => [game.app_id, i]));
-  for (const row of silver.prepare('SELECT ngram_id, app_id FROM ngram_game').iterate()) {
-    const { ngram_id, app_id } = row as { ngram_id: number; app_id: number };
-    ngrams.get(ngram_id)?.games.push(positions.get(app_id) ?? 0);
   }
   const sorted = [...ngrams.values()].sort((a, b) => (a.text < b.text ? -1 : 1));
 
   const byFolded = Map.groupBy(sorted, (ngram) => fold(ngram.text));
-  const foldedGames = (variants: Ngram[]): number[] =>
-    [...new Set(variants.flatMap((variant) => variant.games))].sort((a, b) => a - b);
-  const foldedRepeats = (variants: Ngram[]): number[] => {
-    const repeats = noCounts().map((_, year) =>
-      variants.reduce((sum, variant) => sum + (variant.occurrences[year] ?? 0), 0),
-    );
-    for (const game of foldedGames(variants)) {
-      const year = yearOf(game);
-      repeats[year] = (repeats[year] ?? 0) - 1;
+  const allGames = (group: Ngram[]): number[] =>
+    [...new Set(group.flatMap((ngram) => [...ngram.games]))].sort((a, b) => a - b);
+  /** Occurrences beyond the first in each game, counting the whole group as one n-gram. */
+  const repeatsOf = (group: Ngram[]): YearCounts => {
+    const repeats = noCounts();
+    for (const { occurrences } of group) {
+      for (const [year, count] of occurrences.entries()) {
+        add(repeats, year, count);
+      }
     }
-    return repeats;
+    for (const position of allGames(group)) {
+      add(repeats, games[position]?.year ?? 0, -1);
+    }
+    return packYears(repeats);
   };
   const chartShard = (list: Ngram[]): ChartShard => {
     const shard: ChartShard = { ngrams: [], repeats: {}, foldedRepeats: {} };
-    for (const { text, occurrences, gamesPerYear } of list) {
-      shard.ngrams.push([text, packYears(occurrences)]);
-      const repeats = packYears(subtract(occurrences, gamesPerYear));
+    for (const ngram of list) {
+      shard.ngrams.push([ngram.text, packYears(ngram.occurrences)]);
+      const repeats = repeatsOf([ngram]);
       if (repeats.length > 0) {
-        shard.repeats[text] = repeats;
+        shard.repeats[ngram.text] = repeats;
       }
     }
     for (const folded of new Set(list.map((ngram) => fold(ngram.text)))) {
-      const repeats = packYears(foldedRepeats(byFolded.get(folded) ?? []));
+      const repeats = repeatsOf(byFolded.get(folded) ?? []);
       if (repeats.length > 0) {
         shard.foldedRepeats[folded] = repeats;
       }
@@ -154,9 +161,9 @@ export function buildGold(silver: DatabaseSync): Map<string, GoldFile> {
       }
     }
     return {
-      appIds: rows.map((row) => row.app_id),
+      appIds: rows.map((row) => row.appId),
       names: rows.map((row) => row.name),
-      days: packDates(rows.map((row) => row.release_date)),
+      days: packDates(rows.map((row) => row.date)),
       phrases,
     };
   };
@@ -166,7 +173,8 @@ export function buildGold(silver: DatabaseSync): Map<string, GoldFile> {
   // An n-gram goes under each of its words, so that a wildcard in any position needs one file.
   for (let n = 1; n <= MAX_N; n++) {
     const shards = new Map(SHARD_NAMES.map((shard) => [shard, [] as Ngram[]]));
-    for (const ngram of sorted.filter((candidate) => candidate.n === n)) {
+    const sameLength = sorted.filter((ngram) => ngram.n === n);
+    for (const ngram of sameLength) {
       for (const shard of new Set(fold(ngram.text).split(' ').map(shardOf))) {
         shards.get(shard)?.push(ngram);
       }
@@ -174,6 +182,7 @@ export function buildGold(silver: DatabaseSync): Map<string, GoldFile> {
     for (const [shard, list] of shards) {
       files.set(chartPath(n, shard), chartShard(list));
     }
+    files.set(topPath(n), chartShard(topNgrams(sameLength, years)));
   }
 
   const nameShards = new Map(SHARD_NAMES.map((shard) => [shard, new Set<number>()]));
@@ -182,7 +191,7 @@ export function buildGold(silver: DatabaseSync): Map<string, GoldFile> {
     if (variants[0]?.n !== 1) {
       continue;
     }
-    const list = foldedGames(variants);
+    const list = allGames(variants);
     if (list.length <= PAGE_GAMES) {
       const shard = nameShards.get(shardOf(word));
       for (const game of list) {
@@ -194,7 +203,7 @@ export function buildGold(silver: DatabaseSync): Map<string, GoldFile> {
     for (let start = 0; start < list.length; start += PAGE_GAMES) {
       const page = list.slice(start, start + PAGE_GAMES);
       files.set(commonPath(common.length, pageYears.length), nameBlock(page));
-      pageYears.push(yearOf(page[0] ?? 0));
+      pageYears.push(games[page[0] ?? 0]?.year ?? 0);
     }
     common.push([word, list.length, pageYears]);
   }
@@ -202,28 +211,31 @@ export function buildGold(silver: DatabaseSync): Map<string, GoldFile> {
     files.set(namesPath(shard), nameBlock([...list].sort((a, b) => a - b)));
   }
 
-  const totals = Array.from({ length: MAX_N }, noCounts);
-  for (const row of silver.prepare('SELECT * FROM year_total').iterate()) {
-    const { n, year, occurrences } = row as { n: number; year: number; occurrences: number };
-    const counts = totals[n - 1];
-    if (counts) {
-      counts[year - firstYear] = occurrences;
-    }
-  }
-  const unigrams = sorted.filter((ngram) => ngram.n === 1);
   files.set(COMMON_PATH, common);
-  files.set(TOP_PATH, chartShard(topWords(unigrams, years)));
   files.set(MANIFEST_PATH, { crawledAt, firstYear, gameCount: games.length, totals });
   return files;
 }
 
 function main(): void {
-  if (!existsSync(SILVER_PATH)) {
-    throw new Error('There is no silver data yet. Run `npm run silver` first.');
+  if (!existsSync(BRONZE_PATH)) {
+    throw new Error('There is no bronze data yet. Run `npm run bronze` first.');
   }
-  const silver = new DatabaseSync(SILVER_PATH, { readOnly: true });
-  const files = buildGold(silver);
-  silver.close();
+  const bronze = new DatabaseSync(BRONZE_PATH, { readOnly: true });
+  const crawl = bronze.prepare('SELECT MAX(started_at) AS at FROM crawl').get() as { at: number };
+  const rows = bronze.prepare('SELECT app_id, name, release_json FROM app').all() as {
+    app_id: number;
+    name: string;
+    release_json: string;
+  }[];
+  bronze.close();
+  const files = buildGold(
+    rows.map((row) => ({
+      appId: row.app_id,
+      name: row.name,
+      release: JSON.parse(row.release_json) as SteamRelease,
+    })),
+    crawl.at,
+  );
   rmSync(GOLD_DIR, { recursive: true, force: true });
   let bytes = 0;
   for (const [name, value] of files) {

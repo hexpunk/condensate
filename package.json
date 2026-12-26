@@ -9,10 +9,8 @@
   },
   "scripts": {
     "bronze": "node src/bronze.ts",
-    "silver": "node src/silver.ts",
     "gold": "node src/gold.ts",
-    "refine": "npm run silver && npm run gold",
-    "data": "npm run bronze && npm run refine",
+    "data": "npm run bronze && npm run gold",
     "update": "npm run data && npm run build",
     "dev": "vite",
     "build": "UV_THREADPOOL_SIZE=16 vite build",

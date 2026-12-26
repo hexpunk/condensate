@@ -18,7 +18,7 @@ npm start       # serve the built site at http://localhost:8080
 | Command | Use it to |
 |---|---|
 | `npm run update` | Refresh everything with the latest games from Steam |
-| `npm run refine && npm run build` | Reprocess the crawl you already have, for example after changing the tokenizer |
+| `npm run gold && npm run build` | Reprocess the crawl you already have, for example after changing the tokenizer |
 | `npm run build` | Rebuild the site after changing only the page |
 
 If a step fails, the ones after it don't run. A failed or incomplete crawl leaves the old data alone.

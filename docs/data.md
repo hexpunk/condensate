@@ -5,11 +5,10 @@ Each stage reads only the output of the one before it.
 | Stage | Command | Output | When it runs again |
 |---|---|---|---|
 | Bronze | `npm run bronze` | `data/bronze.db`: what Steam returned | Adds to what is there |
-| Silver | `npm run silver` | `data/silver.db`: released games, n-grams and yearly counts | Replaced |
-| Gold | `npm run gold` | `data/gold/`: small files for the page | Replaced |
+| Gold | `npm run gold` | `data/gold/`: n-grams, yearly counts and game lists, in small files for the page | Replaced |
 | Site | `npm run build` | `dist/`: the finished site | Replaced |
 
-`npm run update` runs all four. `npm run refine` runs silver and gold. `data/` and `dist/` are not checked in.
+`npm run update` runs all three. `data/` and `dist/` are not checked in.
 
 **Back up `data/bronze.db` if you care about its history.** Everything else can be rebuilt from it, but a new
 crawl can't bring back games that have left the store, or when each game was first seen.
@@ -38,11 +37,10 @@ Games that leave the store keep their row, with an old `last_seen`, and stay in 
 **`crawl`** has one row per completed crawl: `started_at`, `finished_at`, `reported_total` (Steam's own count)
 and `received`. All times in bronze are Unix seconds.
 
-## Silver
+## Gold
 
-Silver holds the games in bronze that have a name and are released: Steam gives a release date, it had passed
-when the latest crawl started, and the game isn't marked as coming soon. The new database is built in a
-temporary file and then swapped in, so a failed run leaves the old one in place.
+Gold covers the games in bronze that have a name and are released: Steam gives a release date, it had passed
+when the latest crawl started, and the game isn't marked as coming soon.
 
 - **Release date** is `steam_release_date` in Pacific time, which is the date shown on the store page.
   For a game that left early access, that is the full release. For an older game that came to Steam
@@ -55,37 +53,9 @@ temporary file and then swapped in, so a failed run leaves the old one in place.
 - **2-grams** don't cross colons, brackets, slashes or spaced dashes, so "Half-Life 2: Episode Two" has no
   "2 Episode". They do cross commas, so "Papers, Please" is a 2-gram.
 
-| Table | Columns | Contents |
-|---|---|---|
-| `game` | `app_id`, `name`, `release_date`, `year` | Released games. Dates are `YYYY-MM-DD` |
-| `ngram` | `id`, `n`, `text` | Each distinct n-gram. `n` is its length, and the words in `text` are separated by a space |
-| `ngram_game` | `ngram_id`, `app_id`, `occurrences` | Which games contain an n-gram, and how many times each |
-| `ngram_year` | `ngram_id`, `year`, `occurrences`, `games` | The same, added up per year |
-| `year_total` | `n`, `year`, `occurrences` | All occurrences of n-grams of one length per year |
-| `meta` | `crawled_at` | Start time of the latest crawl, in Unix seconds |
+### Files
 
-The chart's percentages are `ngram_year.occurrences` divided by `year_total.occurrences`. For example:
-
-```sql
-SELECT year, games, 100.0 * ngram_year.occurrences / year_total.occurrences AS percent
-FROM ngram
-JOIN ngram_year ON ngram_id = id
-JOIN year_total USING (n, year)
-WHERE text = 'Zombie'
-ORDER BY year;
-```
-
-### Why not 3-grams?
-
-They rarely repeat. In December 2026, 93% of the 101,340 distinct 3-grams were in a single game, and only 229
-were in ten or more, against 1,500 of the 2-grams. Most of those are templates ("Curse of the") or one
-series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts`, reword the messages
-that say "one or two words", then run `npm run refine`. Leaving out those found in only one game would keep the
-files small.
-
-## Gold
-
-Gold is split so that a visitor downloads only what a search needs. The formats are defined in
+The output is split so that a visitor downloads only what a search needs. The formats are defined in
 `web/gold.ts`. Sizes are gzipped, from December 2026. Brotli makes
 them 10 to 20% smaller.
 
@@ -93,7 +63,7 @@ them 10 to 20% smaller.
 |---|---|---|---|
 | `manifest.json` | Yearly totals and the number of games | Built into `index.html` | Under 1 KB |
 | `common.json` | The list of common words | With the first two-word search or game list | 2 KB |
-| `top.json` | Yearly counts for a bare `*` | When searching for `*` | 3 KB |
+| `top/` (2 files) | Yearly counts for the most common 1-grams and 2-grams | When searching for `*` or `* *` | 3 KB each |
 | `chart/1/` (1,024 files) | Yearly counts for every 1-gram | When searching for one word | 1 KB typical |
 | `chart/2/` (1,024 files) | Yearly counts for every 2-gram | When searching for two words | 2 KB typical, 60 KB at most |
 | `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical, 14 KB at most |
@@ -101,6 +71,7 @@ them 10 to 20% smaller.
 
 - A hash of the lower-cased word picks its file in `chart/` and `names/`.
 - A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
+- `top/` holds every n-gram that is in the top ten for at least one range of years.
 - **Common words** are those in more than 200 games. Their games are cut into pages of 200 in release order,
   and `common.json` gives the year each page starts.
 - The games for a 2-gram are found by loading its rarer word and picking out the names that match.
@@ -108,6 +79,14 @@ them 10 to 20% smaller.
   n-gram and for case-insensitive searches are exact.
 - Browsers don't all split Chinese, Japanese and Thai the same way, so `names/` and `common/` include the
   words we found in those names.
+
+### Why not 3-grams?
+
+They rarely repeat. In December 2026, 93% of the 101,340 distinct 3-grams were in a single game, and only 229
+were in ten or more, against 1,500 of the 2-grams. Most of those are templates ("Curse of the") or one
+series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts`, reword the messages
+that say "one or two words", then run `npm run gold`. Leaving out those found in only one game would keep the
+files small.
 
 ## Site
 

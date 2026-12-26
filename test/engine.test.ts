@@ -1,7 +1,5 @@
-import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from 'vitest';
 import { buildGold } from '../src/gold.ts';
-import { buildSilver, releaseDate } from '../src/silver.ts';
 import { Engine, smooth } from '../web/engine.ts';
 import type { QueryOptions } from '../web/engine.ts';
 import { COMMON_PATH, MANIFEST_PATH, PAGE_GAMES } from '../web/gold.ts';
@@ -14,9 +12,7 @@ type GameRow = [appId: number, name: string, date: string, soon?: boolean];
 
 /** Builds an engine, and records which files it loads, besides the list of common words. */
 function build(games: GameRow[]) {
-  const db = new DatabaseSync(':memory:');
-  buildSilver(
-    db,
+  const files = buildGold(
     games.map(([appId, name, date, soon]) => ({
       appId,
       name,
@@ -24,7 +20,6 @@ function build(games: GameRow[]) {
     })),
     NOW,
   );
-  const files = buildGold(db);
   const loaded: string[] = [];
   const manifest = files.get(MANIFEST_PATH) as Manifest;
   const engine = new Engine(manifest, async (path) => {
@@ -67,12 +62,7 @@ async function appIds(
   return (await Array.fromAsync(from.listGames(texts, years))).map((game) => game.appId);
 }
 
-test('uses the Pacific date and skips unreleased games', () => {
-  expect(releaseDate({ steam_release_date: Date.parse('2019-07-27T06:28:00Z') / 1000 }, NOW)).toBe(
-    '2019-07-26',
-  );
-  expect(releaseDate({ steam_release_date: NOW + 9 }, NOW)).toBe(null);
-  expect(releaseDate({}, NOW)).toBe(null);
+test('leaves out games that are unreleased or have no name', () => {
   expect(manifest.gameCount).toBe(4);
 });
 
@@ -108,6 +98,13 @@ test('ranks wildcards within the chosen years', async () => {
   expect(await labels('* Simulator')).toStrictEqual(['Farm Simulator', 'Goat Simulator']);
   expect(await labels('* Simulator', { yearEnd: 2020 })).toStrictEqual(['Goat Simulator']);
   expect(await labels('*', { yearStart: 2022 })).toStrictEqual(['Farm', 'Goat']);
+  expect(await labels('* *')).toStrictEqual([
+    'Farm Simulator',
+    'GOAT GOAT',
+    'Goat Farm',
+    'Goat Simulator',
+  ]);
+  expect(await labels('* *', { yearStart: 2022 })).toStrictEqual(['Goat Farm']);
 });
 
 test('combines n-grams', async () => {

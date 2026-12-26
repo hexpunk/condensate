@@ -172,8 +172,8 @@ class Parser {
     if (wildcards === 0) {
       return { type: 'ngram', tokens: tokens as string[], inflect };
     }
-    if (wildcards > 1) {
-      throw new QueryError('only one * is allowed per phrase');
+    if (wildcards > 1 && wildcards < tokens.length) {
+      throw new QueryError('only one * is allowed beside other words');
     }
     if (inflect !== null) {
       throw new QueryError('* and _INF cannot be combined in one phrase');

@@ -4,8 +4,8 @@ import {
   commonPath,
   namesPath,
   shardOf,
-  TOP_PATH,
   TOP_REPLACEMENTS,
+  topPath,
   unpackDates,
   unpackYears,
 } from './gold.ts';
@@ -228,7 +228,9 @@ export class Engine {
   private async replacements(tokens: (string | null)[], options: QueryOptions): Promise<Ngram[]> {
     const word = tokens.find((token) => token !== null);
     const path =
-      typeof word === 'string' ? chartPath(tokens.length, shardOf(fold(word))) : TOP_PATH;
+      typeof word === 'string'
+        ? chartPath(tokens.length, shardOf(fold(word)))
+        : topPath(tokens.length);
     const table = await this.chart(path);
     return table
       .matching((found) => tokens.every((token, i) => token === null || token === found[i]))

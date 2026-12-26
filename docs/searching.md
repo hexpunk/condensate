@@ -7,6 +7,7 @@ The chart shows, for each year, the percentage of all n-grams of the same length
 |---|---|
 | `Zombie, Escape Room` | Compare several words or two-word phrases (up to 12) |
 | `* Simulator` | The ten most common replacements for `*` within the chosen years |
+| `*`, `* *` | The ten most common words, or two-word phrases, within the chosen years |
 | `Craft_INF` | Every inflection: Craft, Crafts, Crafted, Crafting |
 | `(Cat + Cats)`, `(War - World War)` | Add or subtract |
 | `(Dungeon / Dungeons)` | Divide |
@@ -30,6 +31,7 @@ The chart shows, for each year, the percentage of all n-grams of the same length
 - Phrases have one or two words. Google allows up to seven.
 - There are no part-of-speech tags, dependency (`=>`) searches or alternative corpora.
 - There is no minimum frequency. Google leaves out n-grams found in fewer than 40 books.
+- `* *` finds the most common phrases. Google allows only one `*` in a phrase.
 - Possessives and contractions are one word, so "Assassin's Creed" is a 2-gram.
 - `_INF` uses spelling rules and a list of irregular words, so it can make mistakes.
 - The default range starts in 2006 and smoothing defaults to 1. Few games on Steam have an earlier release

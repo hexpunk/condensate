@@ -24,6 +24,23 @@ export interface SteamGame {
   release: SteamRelease;
 }
 
+// Steam's store pages show dates in Pacific time.
+const storeDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** The date on the game's store page as YYYY-MM-DD, or null if it isn't out as of `now`. */
+export function releaseDate(release: SteamRelease, now: number): string | null {
+  const time = release.steam_release_date;
+  if (!time || release.is_coming_soon || time > now) {
+    return null;
+  }
+  return storeDate.format(time * 1000);
+}
+
 interface QueryResponse {
   response?: {
     metadata?: { total_matching_records?: number };
