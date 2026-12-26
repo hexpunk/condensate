@@ -279,6 +279,24 @@ test('loads only 1-gram data for a one-word search', async () => {
   expect(loaded[0]).toMatch(/^chart\/1\//);
 });
 
+test('explains why a search found nothing', async () => {
+  const notice = async (content: string, extra: Partial<QueryOptions> = {}) =>
+    (await find(content, extra)).notices[0];
+  expect(await notice('Nope')).toBe('No game names contain “Nope” with that capitalization.');
+  expect(await notice('Simulator *', { caseInsensitive: true })).toBe(
+    'No game name from 2020–2022 has a word right after “Simulator”.',
+  );
+  expect(await notice('* Simulator', { yearStart: 2022 })).toBe(
+    'No game name from 2022 has a word right before “Simulator” with that capitalization.',
+  );
+  expect(await notice('[40,000] *')).toBe(
+    'No game name from 2020–2022 has a word right after “40,000”.',
+  );
+  expect(await notice('_START_ Nope *')).toBe(
+    'No game name from 2020–2022 matches “_START_ Nope *” with that capitalization.',
+  );
+});
+
 test('reports missing and invalid terms without losing the rest', async () => {
   const { series, notices } = await find('Goat, Nope, a b c');
   expect(series).toHaveLength(1);

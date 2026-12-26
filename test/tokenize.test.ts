@@ -3,24 +3,14 @@ import { edgesOf, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
 
 const cases: [string, string[][]][] = [
   ["Tom Clancy's Rainbow Six® Siege X", [['Tom', "Clancy's", 'Rainbow', 'Six', 'Siege', 'X']]],
-  [
-    'Half-Life 2: Episode Two',
-    [
-      ['Half', 'Life', '2'],
-      ['Episode', 'Two'],
-    ],
-  ],
-  ['S.T.A.L.K.E.R.: Shadow of Chernobyl', [['S.T.A.L.K.E.R'], ['Shadow', 'of', 'Chernobyl']]],
+  ['Half-Life 2: Episode Two', [['Half', 'Life', '2', 'Episode', 'Two']]],
+  ['S.T.A.L.K.E.R.: Shadow of Chernobyl', [['S.T.A.L.K.E.R', 'Shadow', 'of', 'Chernobyl']]],
   ['E.T. vs E.T', [['E.T', 'vs', 'E.T']]],
   ['Assassin’s Creed™', [["Assassin's", 'Creed']]],
   ['NieR:Automata™', [['NieR'], ['Automata']]],
-  [
-    'Warhammer 40,000: Rogue Trader',
-    [
-      ['Warhammer', '40,000'],
-      ['Rogue', 'Trader'],
-    ],
-  ],
+  ['Civilization IV®: Warlords', [['Civilization', 'IV', 'Warlords']]],
+  ['SPORT1 Live : Duel', [['SPORT1', 'Live'], ['Duel']]],
+  ['Warhammer 40,000: Rogue Trader', [['Warhammer', '40,000', 'Rogue', 'Trader']]],
   ['Papers, Please', [['Papers', 'Please']]],
   ['Ys VIII -Lacrimosa- of DANA', [['Ys', 'VIII'], ['Lacrimosa'], ['of', 'DANA']]],
   ['Dungeons & Dragons', [['Dungeons', '&', 'Dragons']]],
@@ -32,7 +22,7 @@ const cases: [string, string[][]][] = [
 const texts = (ngrams: string[][]) => ngrams.map((ngram) => ngram.join(' '));
 
 test('lists n-grams within phrases', () => {
-  expect(texts(ngramsOf(tokenizePhrases('Half-Life: Source')))).toStrictEqual([
+  expect(texts(ngramsOf(tokenizePhrases('Half-Life (Source)')))).toStrictEqual([
     'Half',
     'Half Life',
     'Life',
@@ -41,7 +31,7 @@ test('lists n-grams within phrases', () => {
 });
 
 test('lists the n-grams at the start and end of a name', () => {
-  expect(texts(edgesOf(tokenizePhrases('Half-Life: Source')))).toStrictEqual([
+  expect(texts(edgesOf(tokenizePhrases('Half-Life (Source)')))).toStrictEqual([
     '_START_ Half',
     'Source _END_',
     '_START_ Half Life',

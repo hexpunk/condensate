@@ -114,6 +114,29 @@ function byFrequency(a: Ngram, b: Ngram): number {
   return sum(b.occurrences) - sum(a.occurrences) || (a.text < b.text ? -1 : 1);
 }
 
+/** Explains why a search found nothing. */
+function notFound(term: string, options: QueryOptions): string {
+  const suffix =
+    options.caseInsensitive || term.toLowerCase() === term.toUpperCase()
+      ? ''
+      : ' with that capitalization';
+  const expr = parseTerm(term);
+  if (expr.type !== 'wildcard') {
+    return `No game names contain “${term}”${suffix}.`;
+  }
+  // Unlike other searches, wildcards only look at the chosen years.
+  const { yearStart, yearEnd } = options;
+  const years = yearStart === yearEnd ? String(yearStart) : `${yearStart}–${yearEnd}`;
+  const [first, second] = expr.tokens;
+  if (expr.tokens.length === 2 && first && !isEdge(first)) {
+    return `No game name from ${years} has a word right after “${first}”${suffix}.`;
+  }
+  if (expr.tokens.length === 2 && second && !isEdge(second)) {
+    return `No game name from ${years} has a word right before “${second}”${suffix}.`;
+  }
+  return `No game name from ${years} matches “${term}”${suffix}.`;
+}
+
 /** Unpacks chart data as it is looked up. */
 class ChartTable {
   private readonly years: number;
@@ -418,10 +441,7 @@ export class Engine {
     const results = await Promise.all(
       terms.slice(0, MAX_TERMS).map(async (term) => {
         try {
-          return (
-            (await this.series(term, options)) ??
-            `No game names contain “${term}”${options.caseInsensitive ? '' : ' with that capitalization'}.`
-          );
+          return (await this.series(term, options)) ?? notFound(term, options);
         } catch (error) {
           if (error instanceof QueryError) {
             return `Couldn’t search “${term}”: ${error.message}.`;

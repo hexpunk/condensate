@@ -50,8 +50,9 @@ date, it had passed when the latest crawl started, and the game isn't marked as 
   and acronyms stay whole (`Assassin's`, `40,000`, `S.T.A.L.K.E.R`). Hyphenated words are split. `&` is a
   word, and other punctuation is ignored. Chinese, Japanese and Thai text is split into words with
   `Intl.Segmenter`. The rules are in `web/tokenize.ts`.
-- **2-grams** don't cross colons, brackets, slashes or spaced dashes, so "Half-Life 2: Episode Two" has no
-  "2 Episode". They do cross commas, so "Papers, Please" is a 2-gram.
+- **2-grams** don't cross brackets, slashes or spaced dashes, so "Anna - Extended Edition" has no "Anna
+  Extended". They do cross commas, and colons at the end of a word, so "Warhammer 40,000: Rogue Trader" has
+  "40,000 Rogue". Any other colon separates, as in "NieR:Automata".
 - **The start and end** of each name are stored as n-grams of its first and last words, such as `_START_ Half`
   and `_START_ Half Life`. They are kept apart from the others and don't count towards their totals.
 
