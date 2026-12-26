@@ -18,7 +18,7 @@ npm start       # serve the built site at http://localhost:8080
 | Command | Use it to |
 |---|---|
 | `npm run update` | Refresh everything with the latest games from Steam |
-| `npm run gold && npm run build` | Reprocess the crawl you already have, for example after changing the tokenizer |
+| `npm run index && npm run build` | Reprocess the crawl you already have, for example after changing the tokenizer |
 | `npm run build` | Rebuild the site after changing only the page |
 
 If a step fails, the ones after it don't run. A failed or incomplete crawl leaves the old data alone.
@@ -39,7 +39,8 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
 
 ## Development
 
-- `npm run dev` serves the page at http://localhost:8080 and reloads it as you edit. It needs gold data.
+- `npm run dev` serves the page at http://localhost:8080 and reloads it as you edit. It needs a search index, so run
+  `npm run data` first.
 - `npm test` runs the tests with Vitest.
 - `npm run typecheck` checks the types.
 - `npm run format` formats the code with Prettier, and `npm run format:check` only checks it.

@@ -8,8 +8,8 @@ import {
   topPath,
   unpackDates,
   unpackYears,
-} from './gold.ts';
-import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './gold.ts';
+} from './index-format.ts';
+import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './index-format.ts';
 import { inflections } from './inflect.ts';
 import { parseTerm, QueryError, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
@@ -48,7 +48,7 @@ export interface Game {
   releaseDate: string;
 }
 
-/** Fetches a gold file by its path. */
+/** Fetches a file of the search index by its path. */
 type Loader = (path: string) => Promise<unknown>;
 
 /** Counts for every year of the data. */

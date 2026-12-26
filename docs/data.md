@@ -4,16 +4,16 @@ Each stage reads only the output of the one before it.
 
 | Stage | Command | Output | When it runs again |
 |---|---|---|---|
-| Bronze | `npm run bronze` | `data/bronze.db`: what Steam returned | Adds to what is there |
-| Gold | `npm run gold` | `data/gold/`: n-grams, yearly counts and game lists, in small files for the page | Replaced |
+| Crawl | `npm run crawl` | `data/raw.db`: the raw data, as Steam returned it | Adds to what is there |
+| Index | `npm run index` | `data/index/`: the search index, with n-grams, yearly counts and game lists | Replaced |
 | Site | `npm run build` | `dist/`: the finished site | Replaced |
 
 `npm run update` runs all three. `data/` and `dist/` are not checked in.
 
-**Back up `data/bronze.db` if you care about its history.** Everything else can be rebuilt from it, but a new
+**Back up `data/raw.db` if you care about its history.** Everything else can be rebuilt from it, but a new
 crawl can't bring back games that have left the store, or when each game was first seen.
 
-## Bronze
+## Crawl
 
 The crawl pages through `IStoreQueryService/Query`, 1,000 games at a time, sorted by app id. Each page
 already includes release information. The endpoint works without an API key, but Valve doesn't document
@@ -35,16 +35,16 @@ in one transaction.
 Games that leave the store keep their row, with an old `last_seen`, and stay in the later stages.
 
 **`crawl`** has one row per completed crawl: `started_at`, `finished_at`, `reported_total` (Steam's own count)
-and `received`. All times in bronze are Unix seconds.
+and `received`. All times in the raw data are Unix seconds.
 
-## Gold
+## Index
 
-Gold covers the games in bronze that have a name and are released: Steam gives a release date, it had passed
-when the latest crawl started, and the game isn't marked as coming soon.
+The search index covers the games in the raw data that have a name and are released: Steam gives a release
+date, it had passed when the latest crawl started, and the game isn't marked as coming soon.
 
 - **Release date** is `steam_release_date` in Pacific time, which is the date shown on the store page.
   For a game that left early access, that is the full release. For an older game that came to Steam
-  late, it is the date it arrived on Steam. Bronze also keeps `original_release_date` and
+  late, it is the date it arrived on Steam. The raw data also keeps `original_release_date` and
   `original_steam_release_date`, should we want to use them.
 - **Tokens** keep their capitalization. Trademark signs are dropped. Contractions, possessives, decimals
   and acronyms stay whole (`Assassin's`, `40,000`, `S.T.A.L.K.E.R`). Hyphenated words are split. `&` is a
@@ -55,8 +55,8 @@ when the latest crawl started, and the game isn't marked as coming soon.
 
 ### Files
 
-The output is split so that a visitor downloads only what a search needs. The formats are defined in
-`web/gold.ts`. Sizes are gzipped, from December 2026. Brotli makes
+The index is split so that a visitor downloads only what a search needs. The formats are defined in
+`web/index-format.ts`. Sizes are gzipped, from December 2026. Brotli makes
 them 10 to 20% smaller.
 
 | Files | Contents | Loaded | Size |
@@ -85,16 +85,16 @@ them 10 to 20% smaller.
 They rarely repeat. In December 2026, 93% of the 101,340 distinct 3-grams were in a single game, and only 229
 were in ten or more, against 1,500 of the 2-grams. Most of those are templates ("Curse of the") or one
 series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts`, reword the messages
-that say "one or two words", then run `npm run gold`. Leaving out those found in only one game would keep the
+that say "one or two words", then run `npm run index`. Leaving out those found in only one game would keep the
 files small.
 
 ## Site
 
-`npm run build` runs Vite, which puts the page and the gold files together in `dist/`. `vite.config.ts` has two
+`npm run build` runs Vite, which puts the page and the search index together in `dist/`. `vite.config.ts` has two
 small plugins for the parts Vite doesn't do itself.
 
 1. Vite bundles and minifies the code in `web/`, and names the files after their contents.
-2. The `gold-data` plugin copies the gold files to `dist/data/<hash>/`, and puts that address and the manifest
+2. The `search-index` plugin copies the index to `dist/data/<hash>/`, and puts that address and the manifest
    into `index.html`. The hash is made from their contents, so browsers can keep the files forever and still
    pick up changes.
 3. The `precompress` plugin adds a Brotli copy (`.br`) of every file that gets smaller. The originals stay, for

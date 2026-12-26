@@ -1,5 +1,6 @@
 /**
- * The gold files that ship with the page, split so a visitor downloads only what a search needs.
+ * The format of the search index that ships with the page. It is split so a visitor downloads only
+ * what a search needs.
  *
  *   manifest.json           built into index.html
  *   common.json             the words that have files in common/

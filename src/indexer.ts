@@ -14,14 +14,20 @@ import {
   shardOf,
   TOP_REPLACEMENTS,
   topPath,
-} from '../web/gold.ts';
-import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from '../web/gold.ts';
+} from '../web/index-format.ts';
+import type {
+  ChartShard,
+  CommonWord,
+  Manifest,
+  NameBlock,
+  YearCounts,
+} from '../web/index-format.ts';
 import { fold, hasUnspacedScript, MAX_N, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
-import { BRONZE_PATH, GOLD_DIR } from './paths.ts';
+import { RAW_PATH, INDEX_DIR } from './paths.ts';
 import { releaseDate } from './steam.ts';
 import type { SteamGame, SteamRelease } from './steam.ts';
 
-type GoldFile = Manifest | CommonWord[] | ChartShard | NameBlock;
+type IndexFile = Manifest | CommonWord[] | ChartShard | NameBlock;
 
 interface Game {
   appId: number;
@@ -87,13 +93,13 @@ function releasedGames(source: SteamGame[], now: number): Omit<Game, 'year'>[] {
 }
 
 /** Turns the games Steam lists into the files the page loads, keyed by path. */
-export function buildGold(source: SteamGame[], crawledAt: number): Map<string, GoldFile> {
+export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, IndexFile> {
   const released = releasedGames(source, crawledAt);
   const yearIn = (date: string | undefined): number => Number(date?.slice(0, 4));
   const firstYear = yearIn(released[0]?.date);
   const years = yearIn(released.at(-1)?.date) - firstYear + 1;
   if (Number.isNaN(years)) {
-    throw new Error('None of the games in the bronze data are released.');
+    throw new Error('None of the games in the raw data are released.');
   }
   const games: Game[] = released.map((game) => ({ ...game, year: yearIn(game.date) - firstYear }));
   const noCounts = (): number[] => Array.from({ length: years }, () => 0);
@@ -168,7 +174,7 @@ export function buildGold(source: SteamGame[], crawledAt: number): Map<string, G
     };
   };
 
-  const files = new Map<string, GoldFile>();
+  const files = new Map<string, IndexFile>();
 
   // An n-gram goes under each of its words, so that a wildcard in any position needs one file.
   for (let n = 1; n <= MAX_N; n++) {
@@ -217,18 +223,18 @@ export function buildGold(source: SteamGame[], crawledAt: number): Map<string, G
 }
 
 function main(): void {
-  if (!existsSync(BRONZE_PATH)) {
-    throw new Error('There is no bronze data yet. Run `npm run bronze` first.');
+  if (!existsSync(RAW_PATH)) {
+    throw new Error('There is no raw data yet. Run `npm run crawl` first.');
   }
-  const bronze = new DatabaseSync(BRONZE_PATH, { readOnly: true });
-  const crawl = bronze.prepare('SELECT MAX(started_at) AS at FROM crawl').get() as { at: number };
-  const rows = bronze.prepare('SELECT app_id, name, release_json FROM app').all() as {
+  const raw = new DatabaseSync(RAW_PATH, { readOnly: true });
+  const crawl = raw.prepare('SELECT MAX(started_at) AS at FROM crawl').get() as { at: number };
+  const rows = raw.prepare('SELECT app_id, name, release_json FROM app').all() as {
     app_id: number;
     name: string;
     release_json: string;
   }[];
-  bronze.close();
-  const files = buildGold(
+  raw.close();
+  const files = buildIndex(
     rows.map((row) => ({
       appId: row.app_id,
       name: row.name,
@@ -236,17 +242,17 @@ function main(): void {
     })),
     crawl.at,
   );
-  rmSync(GOLD_DIR, { recursive: true, force: true });
+  rmSync(INDEX_DIR, { recursive: true, force: true });
   let bytes = 0;
   for (const [name, value] of files) {
-    const path = join(GOLD_DIR, name);
+    const path = join(INDEX_DIR, name);
     const json = JSON.stringify(value);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, json);
     bytes += Buffer.byteLength(json);
   }
   console.log(
-    `Wrote ${files.size} files to ${GOLD_DIR}: ${(bytes / 1e6).toFixed(1)} MB before compression`,
+    `Wrote ${files.size} files to ${INDEX_DIR}: ${(bytes / 1e6).toFixed(1)} MB before compression`,
   );
 }
 

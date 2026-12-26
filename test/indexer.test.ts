@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { buildGold } from '../src/gold.ts';
+import { buildIndex } from '../src/indexer.ts';
 import { Engine } from '../web/engine.ts';
-import { MANIFEST_PATH, PAGE_GAMES } from '../web/gold.ts';
-import type { Manifest } from '../web/gold.ts';
+import { MANIFEST_PATH, PAGE_GAMES } from '../web/index-format.ts';
+import type { Manifest } from '../web/index-format.ts';
 import { ngramsOf, tokenize, tokenizePhrases } from '../web/tokenize.ts';
 
 const FIRST_YEAR = 2019;
@@ -28,7 +28,7 @@ const GAMES = NAMES.map((name, i) => ({
   year: FIRST_YEAR + (i % (LAST_YEAR - FIRST_YEAR + 1)),
 }));
 
-const files = buildGold(
+const files = buildIndex(
   GAMES.map(({ appId, name, year }) => ({
     appId,
     name,
@@ -41,7 +41,7 @@ const engine = new Engine(files.get(MANIFEST_PATH) as Manifest, async (path) =>
 );
 const YEARS = Array.from({ length: LAST_YEAR - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
 
-/** The n-grams of every game, worked out without the gold files. */
+/** The n-grams of every game, worked out without the index. */
 const RECOUNT = GAMES.map((game) => ({
   ...game,
   ngrams: ngramsOf(tokenizePhrases(game.name)).map((tokens) => tokens.join(' ')),

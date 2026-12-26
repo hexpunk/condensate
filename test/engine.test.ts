@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { buildGold } from '../src/gold.ts';
+import { buildIndex } from '../src/indexer.ts';
 import { Engine, smooth } from '../web/engine.ts';
 import type { QueryOptions } from '../web/engine.ts';
-import { COMMON_PATH, MANIFEST_PATH, PAGE_GAMES } from '../web/gold.ts';
-import type { Manifest } from '../web/gold.ts';
+import { COMMON_PATH, MANIFEST_PATH, PAGE_GAMES } from '../web/index-format.ts';
+import type { Manifest } from '../web/index-format.ts';
 
 const at = (date: string) => Date.parse(`${date}T20:00:00Z`) / 1000;
 const NOW = at('2024-01-01');
@@ -12,7 +12,7 @@ type GameRow = [appId: number, name: string, date: string, soon?: boolean];
 
 /** Builds an engine, and records which files it loads, besides the list of common words. */
 function build(games: GameRow[]) {
-  const files = buildGold(
+  const files = buildIndex(
     games.map(([appId, name, date, soon]) => ({
       appId,
       name,

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { BRONZE_PATH, DATA_DIR } from './paths.ts';
+import { RAW_PATH, DATA_DIR } from './paths.ts';
 import { fetchAllGames } from './steam.ts';
 
 /** A crawl that returns less than this share of Steam's own total is thrown away. */
@@ -18,10 +18,10 @@ console.log(
   `\nSteam lists ${total.toLocaleString()} games; received ${games.length.toLocaleString()}.`,
 );
 if (games.length < total * MIN_COMPLETENESS) {
-  throw new Error('The crawl is incomplete, so the existing bronze data was left alone.');
+  throw new Error('The crawl is incomplete, so the existing raw data was left alone.');
 }
 
-const db = new DatabaseSync(BRONZE_PATH);
+const db = new DatabaseSync(RAW_PATH);
 db.exec(`
   CREATE TABLE IF NOT EXISTS app (
     app_id INTEGER PRIMARY KEY,
@@ -58,4 +58,4 @@ db.prepare('INSERT INTO crawl VALUES (?, ?, ?, ?)').run(
 );
 db.exec('COMMIT');
 db.close();
-console.log(`Wrote ${BRONZE_PATH}`);
+console.log(`Wrote ${RAW_PATH}`);

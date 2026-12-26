@@ -2,7 +2,7 @@ import { Chart, formatGames, formatShare, swatch } from './chart.ts';
 import { make } from './dom.ts';
 import { Engine, MAX_SMOOTHING, sum } from './engine.ts';
 import type { Game, QueryOptions, Series } from './engine.ts';
-import type { Manifest } from './gold.ts';
+import type { Manifest } from './index-format.ts';
 
 type State = QueryOptions & { content: string };
 
@@ -28,9 +28,9 @@ function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   return element;
 }
 
-/** Loads a gold file. The folder's name changes with its contents, so files can be cached for good. */
-async function loadGold(path: string): Promise<unknown> {
-  const response = await fetch(`${document.body.dataset['gold']}/${path}`);
+/** Loads a file of the search index. The folder's name changes with its contents, so files can be cached for good. */
+async function loadIndexFile(path: string): Promise<unknown> {
+  const response = await fetch(`${document.body.dataset['index']}/${path}`);
   if (!response.ok) {
     throw new Error(`${path} returned ${response.status}`);
   }
@@ -392,7 +392,7 @@ window.addEventListener('popstate', () => {
 
 async function start(): Promise<void> {
   const manifest = JSON.parse(byId('manifest', HTMLScriptElement).text) as Manifest;
-  engine = new Engine(manifest, loadGold);
+  engine = new Engine(manifest, loadIndexFile);
   for (const input of [yearStartInput, yearEndInput]) {
     input.min = String(engine.firstYear);
     input.max = String(engine.lastYear);

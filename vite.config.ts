@@ -6,8 +6,8 @@ import { promisify } from 'node:util';
 import { brotliCompress, constants } from 'node:zlib';
 import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
-import { DIST_DIR, GOLD_DIR, WEB_DIR } from './src/paths.ts';
-import { MANIFEST_PATH } from './web/gold.ts';
+import { DIST_DIR, INDEX_DIR, WEB_DIR } from './src/paths.ts';
+import { MANIFEST_PATH } from './web/index-format.ts';
 
 const compress = promisify(brotliCompress);
 
@@ -27,20 +27,23 @@ function hashFolder(folder: string): string {
   return hash.digest('hex').slice(0, 10);
 }
 
-/** Gives the page the manifest and the address of the other gold files, and copies them into the finished site. */
-function goldData(): Plugin {
+/**
+ * Gives the page the manifest and the address of the rest of the search index, and copies the index
+ * into the finished site.
+ */
+function searchIndex(): Plugin {
   let address = '';
   return {
-    name: 'gold-data',
+    name: 'search-index',
     // Previewing only serves what is already built.
     apply: (_config, { isPreview }) => !isPreview,
     config(_config, { command }) {
-      const manifest = join(GOLD_DIR, MANIFEST_PATH);
+      const manifest = join(INDEX_DIR, MANIFEST_PATH);
       if (!existsSync(manifest)) {
-        throw new Error('There is no gold data yet. Run `npm run data` first.');
+        throw new Error('There is no search index yet. Run `npm run data` first.');
       }
       // The development server can read the files where they are.
-      address = command === 'serve' ? `/@fs${GOLD_DIR}` : `data/${hashFolder(GOLD_DIR)}`;
+      address = command === 'serve' ? `/@fs${INDEX_DIR}` : `data/${hashFolder(INDEX_DIR)}`;
       // Vite puts these in place of %DATA% and %MANIFEST% in index.html. Scripts must not use them,
       // or a data update would make visitors download the scripts again.
       return {
@@ -51,7 +54,7 @@ function goldData(): Plugin {
       };
     },
     writeBundle() {
-      cpSync(GOLD_DIR, join(DIST_DIR, address), { recursive: true });
+      cpSync(INDEX_DIR, join(DIST_DIR, address), { recursive: true });
     },
   };
 }
@@ -94,5 +97,5 @@ export default defineConfig({
   },
   server: { port: 8080, fs: { allow: [import.meta.dirname] } },
   preview: { port: 8080 },
-  plugins: [goldData(), precompress()],
+  plugins: [searchIndex(), precompress()],
 });
