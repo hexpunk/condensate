@@ -13,14 +13,15 @@
   --dark: #282e22;
   --accent: #e3d67c;
   --mustard: #c4b550;
+  /* Chosen to stay distinct for color-blind readers on --plot. Too dark for --surface. */
   --series-1: #ad9a2f;
-  --series-2: #d9709f;
-  --series-3: #6fa82f;
-  --series-4: #4f94d4;
-  --series-5: #d95757;
-  --series-6: #9583e0;
-  --series-7: #1fa583;
-  --series-8: #db6c35;
+  --series-2: #30aaba;
+  --series-3: #8471e2;
+  --series-4: #d55373;
+  --series-5: #4c99fb;
+  --series-6: #c66b15;
+  --series-7: #b95cb8;
+  --series-8: #2ab463;
   /* Light from the top left. Swapped, it looks pressed in. */
   --bevel-out: var(--light) var(--dark) var(--dark) var(--light);
   --bevel-in: var(--dark) var(--light) var(--light) var(--dark);
@@ -274,7 +275,7 @@ summary {
   background: var(--plot);
 }
 
-#chart svg {
+#chart > svg {
   display: block;
   width: 100%;
   touch-action: pan-y;
@@ -340,7 +341,7 @@ summary {
 
 .tooltip .row {
   display: grid;
-  grid-template-columns: 18px auto 1fr;
+  grid-template-columns: 26px auto 1fr;
   align-items: center;
   gap: 8px;
 }
@@ -362,9 +363,14 @@ summary {
 }
 
 .swatch {
+  box-sizing: content-box;
   width: 18px;
   height: 4px;
+  padding: 4px 3px;
   flex: none;
+  border: 1px solid;
+  border-color: var(--bevel-in);
+  background: var(--plot);
 }
 
 .hint {
