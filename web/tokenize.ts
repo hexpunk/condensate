@@ -73,20 +73,42 @@ export function normalizeQuery(text: string): string {
 }
 
 /** Splits text into phrases, each a list of case-preserved tokens. N-grams never cross phrases. */
-export function tokenizePhrases(text: string): string[][] {
+/**
+ * How the indexer split each run of letters in an unspaced script that it found in the names. Each
+ * browser's segmenter splits some of them another way, so the page splits a search with these.
+ */
+export type Segments = ReadonlyMap<string, readonly string[]>;
+
+/** Splits a run of letters in an unspaced script into words. */
+function segment(run: string): string[] {
+  // Words are kept by the same rule as elsewhere, not by the segmenter's isWordLike, which only
+  // calls 々 a word after a kanji, so it would drop the one in "A々".
+  return [...segmenter.segment(run)]
+    .map((part) => part.segment)
+    .filter((part) => WORD_START.test(part));
+}
+
+/** The runs of letters in text that are in an unspaced script, which segment() splits. */
+export function unspacedRuns(text: string): string[] {
+  return [...normalize(text).matchAll(LEXER)]
+    .filter((match) => match.groups?.['separator'] === undefined)
+    .map((match) => match[0])
+    .filter((run) => UNSPACED_SCRIPT.test(run));
+}
+
+/** Each unspaced run in text, and the words it splits into here. */
+export function segmentRuns(text: string): [string, string[]][] {
+  return unspacedRuns(text).map((run) => [run, segment(run)]);
+}
+
+export function tokenizePhrases(text: string, segments?: Segments): string[][] {
   const phrases: string[][] = [[]];
   for (const match of normalize(text).matchAll(LEXER)) {
     const groups = match.groups ?? {};
     if (groups['separator'] !== undefined) {
       phrases.push([]);
     } else if (UNSPACED_SCRIPT.test(match[0])) {
-      // Words are kept by the same rule as elsewhere, not by the segmenter's isWordLike, which only
-      // calls 々 a word after a kanji, so it would drop the one in "A々".
-      for (const { segment } of segmenter.segment(match[0])) {
-        if (WORD_START.test(segment)) {
-          phrases.at(-1)?.push(segment);
-        }
-      }
+      phrases.at(-1)?.push(...(segments?.get(match[0]) ?? segment(match[0])));
     } else {
       phrases.at(-1)?.push(match[0]);
     }
@@ -130,8 +152,8 @@ export function hasUnspacedScript(text: string): boolean {
 }
 
 /** Tokenizes a search term with the same rules, as a single phrase. */
-export function tokenize(text: string): string[] {
-  return tokenizePhrases(text).flat();
+export function tokenize(text: string, segments?: Segments): string[] {
+  return tokenizePhrases(text, segments).flat();
 }
 
 export function fold(text: string): string {

@@ -6,6 +6,7 @@ import {
   commonPath,
   namesPath,
   releaseOrder,
+  segmentsPath,
   shardOf,
   TOP_REPLACEMENTS,
   topPath,
@@ -14,11 +15,19 @@ import {
   unpackYears,
   yearOf,
 } from './index-format.ts';
-import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './index-format.ts';
+import type {
+  ChartShard,
+  CommonWord,
+  Manifest,
+  NameBlock,
+  SegmentsFile,
+  YearCounts,
+} from './index-format.ts';
 import { inflections } from './inflect.ts';
 import { QueryError, readTerm, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
-import { fold, ngramsOf, tokenizePhrases, wordsOf } from './tokenize.ts';
+import { fold, ngramsOf, tokenizePhrases, unspacedRuns, wordsOf } from './tokenize.ts';
+import type { Segments } from './tokenize.ts';
 
 const MAX_TERMS = 12;
 export const MAX_SMOOTHING = 50;
@@ -531,7 +540,7 @@ export class Engine {
       await Promise.all(
         terms.slice(0, MAX_TERMS).map(async (term) => {
           try {
-            const { expr, ignored } = readTerm(term);
+            const { expr, ignored } = readTerm(term, await this.segments(term));
             const found = await this.series(term, expr, options);
             return ignored.length === 0 ? found : [...found, ignoredNote(term, ignored)];
           } catch (error) {
@@ -564,6 +573,17 @@ export class Engine {
       );
       return needed ? [commonPath(position, page)] : [];
     });
+  }
+
+  /** How the indexer split the runs of unspaced scripts in a term, if any names have them. */
+  private async segments(term: string): Promise<Segments> {
+    const runs = new Set(unspacedRuns(term));
+    const shards = await Promise.all(
+      [...new Set([...runs].map(shardOf))].map((shard) =>
+        this.cached(segmentsPath(shard), (raw: SegmentsFile) => new Map(raw)),
+      ),
+    );
+    return new Map(shards.flatMap((shard) => [...shard].filter(([run]) => runs.has(run))));
   }
 
   private namedGames(path: string): Promise<(Game & { phrases: string[][] | undefined })[]> {

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { Engine, smooth } from '../web/engine.ts';
 import type { QueryOptions } from '../web/engine.ts';
 import { COMMON_PATH, packDates, PAGE_GAMES } from '../web/index-format.ts';
@@ -307,6 +307,25 @@ test('uses the stored words of a name when there are some', async () => {
   const stored = new Engine(small, async (path) => (path === COMMON_PATH ? [] : names));
   expect(await appIds(stored, ['Edo'], 2020, 2020)).toStrictEqual([1]);
   expect(await appIds(stored, ['東京'], 2020, 2020)).toStrictEqual([]);
+});
+
+test("splits a search in an unspaced script as the indexer did, whatever the browser's segmenter does", async () => {
+  const { engine: japanese } = build([[1, 'ビタミンガール Online', '2020-01-02']]);
+  // Firefox keeps this name as one word, though Node splits it in two, so pretend to be Firefox.
+  const segment = vi
+    .spyOn(Intl.Segmenter.prototype, 'segment')
+    .mockImplementation(
+      (input) =>
+        [{ segment: input, index: 0, input, isWordLike: true }] as unknown as Intl.Segments,
+    );
+  try {
+    const { series } = await find('ビタミンガール', {}, japanese);
+    expect(series.map((line) => [line.label, line.texts])).toStrictEqual([
+      ['ビタミンガール', ['ビタミン ガール']],
+    ]);
+  } finally {
+    segment.mockRestore();
+  }
 });
 
 test('loads the games of a common word a page at a time', async () => {

@@ -51,7 +51,8 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
 - `npm run typecheck` checks the types.
 - `npm run format` formats the code with Prettier, and `npm run format:check` only checks it.
 - `src/` holds the data pipeline and `web/` holds everything that runs in the browser. The pipeline
-  imports the tokenizer from `web/`, so names and searches are always split the same way.
+  imports the tokenizer from `web/`, so names and searches are always split the same way. For Chinese,
+  Japanese and Thai, which browsers split differently, the index records how it split them.
 - `vite.config.ts` builds the site. Files in `web/public/` are copied into it unchanged.
 
 ## Documentation

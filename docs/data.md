@@ -75,8 +75,9 @@ The index is split so that a visitor downloads only what a search needs. The for
 | `chart/edge-2/` (1,024 files) | Yearly counts for every first and last 2-gram | When searching for two words with `_START_` or `_END_` | 2 KB typical, 58 KB at most |
 | `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical, 14 KB at most |
 | `common/` (about 890 files) | Games containing each common word | When a list is opened | 4 KB typical, 13 KB at most |
+| `segments/` (1,024 files) | How each run of Chinese, Japanese or Thai in the names was split into words | When searching in those scripts | Under 1 KB |
 
-- A hash of the lower-cased word picks its file in `chart/` and `names/`.
+- A hash of the lower-cased word picks its file in `chart/`, `names/` and `segments/`.
 - A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
 - `top/` holds every n-gram that is in the top ten for at least one range of years, with and without
   regard to capitalization.
@@ -85,8 +86,10 @@ The index is split so that a visitor downloads only what a search needs. The for
 - The games for a 2-gram are found by loading its rarer word and picking out the names that match.
 - Some names repeat a word or use two capitalizations of it. `chart/` records those, so game counts for one
   n-gram and for case-insensitive searches are exact.
-- Browsers don't all split Chinese, Japanese and Thai the same way, so `names/` and `common/` include the
-  words we found in those names.
+- Browsers don't all split Chinese, Japanese and Thai the same way, and none split them quite as the
+  indexer does. Firefox splits about one run in twelve differently, as in ビタミンガール, which the
+  indexer splits as ビタミン ガール. So `names/` and `common/` include the words we found in those
+  names, and the page splits a search with `segments/` rather than by itself.
 
 ### Why not 3-grams?
 

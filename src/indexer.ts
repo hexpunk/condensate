@@ -13,6 +13,7 @@ import {
   PAGE_GAMES,
   PHRASE_SHAPES,
   releaseOrder,
+  segmentsPath,
   SHARD_NAMES,
   shardOf,
   TOP_REPLACEMENTS,
@@ -25,6 +26,7 @@ import type {
   CommonWord,
   Manifest,
   NameBlock,
+  SegmentsFile,
   YearCounts,
 } from '../web/index-format.ts';
 import {
@@ -33,6 +35,7 @@ import {
   isEdge,
   MAX_N,
   ngramsOf,
+  segmentRuns,
   tokenizePhrases,
   wordsOf,
 } from '../web/tokenize.ts';
@@ -40,7 +43,7 @@ import { INDEX_DIR, RAW_PATH } from './paths.ts';
 import { releaseDate } from './steam.ts';
 import type { SteamGame, SteamRelease } from './steam.ts';
 
-type IndexFile = Manifest | CommonWord[] | ChartShard | NameBlock;
+type IndexFile = Manifest | CommonWord[] | ChartShard | NameBlock | SegmentsFile;
 
 interface Game {
   appId: number;
@@ -238,6 +241,22 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
       ...topNgrams(byCase(list).map(mergeCase), years).flatMap((merged) => merged.variants),
     ]);
     files.set(path, chartShard(list.filter((ngram) => top.has(ngram))));
+  }
+
+  // How each run of an unspaced script in the names was split, for the page to split searches alike.
+  const segments = new Map(SHARD_NAMES.map((shard) => [shard, new Map<string, string[]>()]));
+  for (const { name } of games) {
+    if (hasUnspacedScript(name.normalize('NFKC'))) {
+      for (const [run, words] of segmentRuns(name)) {
+        segments.get(shardOf(run))?.set(run, words);
+      }
+    }
+  }
+  for (const [shard, runs] of segments) {
+    files.set(
+      segmentsPath(shard),
+      [...runs].sort(([a], [b]) => (a < b ? -1 : 1)),
+    );
   }
 
   const nameShards = new Map(SHARD_NAMES.map((shard) => [shard, new Set<number>()]));

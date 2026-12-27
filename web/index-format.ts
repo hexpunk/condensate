@@ -55,6 +55,14 @@ export interface NameBlock {
   phrases: Record<string, string[][]>;
 }
 
+/** For runs of letters in unspaced scripts that names have, the words they were split into. */
+export type SegmentsFile = [run: string, words: string[]][];
+
+/** The SegmentsFile holding a run, which is split by shardOf like the words. */
+export function segmentsPath(shard: string): string {
+  return `segments/${shard}.json`;
+}
+
 export const TOP_REPLACEMENTS = 10;
 
 export const SHARD_NAMES = Array.from({ length: SHARDS }, (_, i) =>

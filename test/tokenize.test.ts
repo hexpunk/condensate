@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fold, ngramsOf, normalizeQuery, tokenizePhrases } from '../web/tokenize.ts';
+import { fold, ngramsOf, normalizeQuery, tokenizePhrases, unspacedRuns } from '../web/tokenize.ts';
 
 const cases: [string, string[][]][] = [
   ["Tom Clancy's Rainbow Six® Siege X", [['Tom', "Clancy's", 'Rainbow', 'Six', 'Siege', 'X']]],
@@ -69,4 +69,12 @@ test('normalizeQuery treats each ASCII character the same in ASCII text and in o
   expect(texts.map((text) => normalizeQuery(`™${text}`))).toStrictEqual(
     texts.map((text) => `™${normalizeQuery(text)}`),
   );
+});
+
+test('finds the runs of unspaced scripts, and splits them as told', () => {
+  expect(unspacedRuns('東京 Game・カニマン2')).toStrictEqual(['東京', 'カニマン2']);
+  const segments = new Map([['ビタミンガール', ['ビタミン', 'ガール']]]);
+  expect(tokenizePhrases('ビタミンガール Online', segments)).toStrictEqual([
+    ['ビタミン', 'ガール', 'Online'],
+  ]);
 });

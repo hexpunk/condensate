@@ -8,6 +8,7 @@ import {
   tokenize,
   tokenizePhrases,
 } from './tokenize.ts';
+import type { Segments } from './tokenize.ts';
 
 export type Expr =
   | { type: 'ngram'; tokens: string[]; inflect: number | null }
@@ -215,9 +216,12 @@ class Parser {
   /** Symbols that were meant as text but that no word contains, so the search goes without them. */
   readonly ignored = new Set<string>();
 
-  constructor(text: string, lexemes: Lexeme[]) {
+  readonly segments: Segments | undefined;
+
+  constructor(text: string, lexemes: Lexeme[], segments?: Segments) {
     this.text = text;
     this.lexemes = lexemes;
+    this.segments = segments;
   }
 
   op(): string | null {
@@ -280,7 +284,7 @@ class Parser {
     let inflect: number | null = null;
 
     const addWords = (text: string): void => {
-      const words = tokenize(text);
+      const words = tokenize(text, this.segments);
       // Smileys like :) are the only words with these symbols.
       const kept = words.join(' ');
       for (const symbol of text.match(OPERATOR_SYMBOLS) ?? []) {
@@ -406,7 +410,7 @@ class Parser {
           ? 'x'
           : readParts(lexeme.value).map(spell).join('');
     }
-    if (tokenizePhrases(typed).length > 1) {
+    if (tokenizePhrases(typed, this.segments).length > 1) {
       const divide = typed.includes('/') ? '. To divide, put a space on each side of /' : '';
       throw new QueryError(
         `n-grams don’t cross the symbols that split a name, like / ; | ~ and ( )${divide}`,
@@ -416,10 +420,11 @@ class Parser {
 }
 
 /** Reads a search term, and lists the symbols in it that are searched without, like the + in C++. */
-export function readTerm(term: string): { expr: Expr; ignored: string[] } {
+/** Reads a term, splitting runs of unspaced scripts as `segments` says, if it has them. */
+export function readTerm(term: string, segments?: Segments): { expr: Expr; ignored: string[] } {
   const { text, lexemes } = lex(normalizeQuery(term));
   checkParentheses(lexemes);
-  const parser = new Parser(text, lexemes);
+  const parser = new Parser(text, lexemes, segments);
   const expr = parser.sum();
   if (parser.position < lexemes.length) {
     throw parser.unexpected();
