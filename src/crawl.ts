@@ -44,7 +44,7 @@ const upsert = db.prepare(`
   VALUES (?, ?, ?, ?, ?)
   ON CONFLICT (app_id) DO UPDATE SET
     name = CASE WHEN excluded.name = '' THEN name ELSE excluded.name END,
-    release_json = excluded.release_json,
+    release_json = CASE WHEN excluded.release_json = '{}' THEN release_json ELSE excluded.release_json END,
     last_seen = excluded.last_seen
 `);
 for (const game of games) {

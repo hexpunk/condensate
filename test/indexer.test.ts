@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
+import { buildIndex } from '../src/indexer.ts';
 import { PAGE_GAMES } from '../web/index-format.ts';
+import type { NameBlock } from '../web/index-format.ts';
 import { fold, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
-import { at, engineFor, listedIds } from './build.ts';
+import { at, engineFor, listedIds, steamGames } from './build.ts';
 
 const FIRST_YEAR = 2019;
 const LAST_YEAR = 2022;
@@ -81,3 +83,16 @@ test.each(['cat', 'the cat', 'e.t', '_START_ cat', '_START_ the cat'])(
     );
   },
 );
+
+test.each([
+  ['東京 Game', [['東京', 'Game']]],
+  // It only becomes Japanese once normalized.
+  ['\u337F Game', [['株式会社', 'Game']]],
+  ['Plain Game', undefined],
+])('stores the words of "%s" if a browser could split them otherwise', (name, phrases) => {
+  const files = buildIndex(steamGames([{ appId: 1, name, date: '2020-01-01' }]), at('2021-01-01'));
+  const block = [...files.values()].find(
+    (file): file is NameBlock => (file as NameBlock).names?.includes(name) ?? false,
+  );
+  expect(block?.phrases[0]).toStrictEqual(phrases);
+});

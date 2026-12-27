@@ -29,7 +29,7 @@ in one transaction.
 |---|---|
 | `app_id` | Steam's app id |
 | `name` | The latest name that wasn't blank |
-| `release_json` | Steam's release object, unchanged. Its fields are listed in `src/steam.ts` |
+| `release_json` | The latest release object Steam sent that wasn't empty, unchanged. Its fields are listed in `src/steam.ts` |
 | `first_seen`, `last_seen` | Start times of the first and latest crawls that included the game |
 
 Games that leave the store keep their row, with an old `last_seen`, and stay in the search index.

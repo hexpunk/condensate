@@ -164,7 +164,17 @@ test.each([
   expect(() => readTerm(term)).toThrow(message);
 });
 
-const vocabulary = new Set(['craft', 'zombie', 'hop', 'strong', 'big', 'scary', 'hunt', 'for']);
+const vocabulary = new Set([
+  'lie',
+  'craft',
+  'zombie',
+  'hop',
+  'strong',
+  'big',
+  'scary',
+  'hunt',
+  'for',
+]);
 const inflect = (text: string) => inflections(text, async (w) => (vocabulary.has(w) ? 1 : 0));
 
 test('lists every inflection of a word', async () => {
@@ -184,6 +194,11 @@ test.each([
   ['iPhone', 'iPhones'],
   // İ lower-cases to two characters, which mustn't shift the capitals kept.
   ['İnfly', 'İnflies'],
+  // The e stays after another vowel, and -ie becomes -y.
+  ['free', 'freeing'],
+  ['canoe', 'canoeing'],
+  ['lie', 'lying'],
+  ['lying', 'lie'],
   ['Went', 'Going'],
   ['strong', 'stronger'],
   ['Strongest', 'Strong'],

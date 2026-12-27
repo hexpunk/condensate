@@ -202,7 +202,9 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     const rows = list.flatMap((game) => games[game] ?? []);
     const phrases: Record<string, string[][]> = {};
     for (const [i, row] of rows.entries()) {
-      if (hasUnspacedScript(row.name)) {
+      // As the tokenizer sees it, since normalizing can turn other characters into these scripts,
+      // as ㍿ becomes 株式会社.
+      if (hasUnspacedScript(row.name.normalize('NFKC'))) {
         phrases[i] = tokenizePhrases(row.name);
       }
     }

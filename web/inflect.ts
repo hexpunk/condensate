@@ -86,7 +86,13 @@ function regularForms(lemma: string): string[] {
     forms.push(`${stem}ies`, `${stem}ied`, `${lemma}ing`);
     comparative = `${stem}i`;
   } else if (lemma.endsWith('e')) {
-    forms.push(`${lemma}s`, `${lemma}d`, `${lemma.slice(0, -1)}ing`);
+    // The e goes before -ing, except after another vowel: free-ing, canoe-ing, dye-ing, but l-ying.
+    const ing = lemma.endsWith('ie')
+      ? `${lemma.slice(0, -2)}ying`
+      : /[eoy]e$/.test(lemma)
+        ? `${lemma}ing`
+        : `${lemma.slice(0, -1)}ing`;
+    forms.push(`${lemma}s`, `${lemma}d`, ing);
     comparative = lemma.slice(0, -1);
   } else {
     forms.push(/(?:s|x|z|ch|sh|o)$/.test(lemma) ? `${lemma}es` : `${lemma}s`);
@@ -117,6 +123,7 @@ function possibleLemmas(word: string): string[] {
   if (!BASE_WORDS.has(word)) {
     add('ies', 'y');
     add('ied', 'y');
+    add('ying', 'ie');
     add('ing', '', 'e');
     add('ed', '', 'e');
     add('es', '', 'e');
