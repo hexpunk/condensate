@@ -75,9 +75,10 @@ The index is split so that a visitor downloads only what a search needs. The for
 | `chart/edge-2/` (1,024 files) | Yearly counts for every first and last 2-gram | When searching for two words with `_START_` or `_END_` | 2 KB typical, 58 KB at most |
 | `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical, 14 KB at most |
 | `common/` (about 890 files) | Games containing each common word | When a list is opened | 4 KB typical, 13 KB at most |
-| `segments/` (1,024 files) | How each run of Chinese, Japanese or Thai in the names was split into words | When searching in those scripts | Under 1 KB |
+| `segments/` (64 files) | How each run of Chinese, Japanese or Thai in the names was split into words | When searching in those scripts | 2 KB typical, 3 KB at most |
 
-- A hash of the lower-cased word picks its file in `chart/`, `names/` and `segments/`.
+- A hash of the lower-cased word picks its file in `chart/`, `names/` and `segments/`. Runs are small,
+  so `segments/` has fewer files.
 - A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
 - `top/` holds every n-gram that is in the top ten for at least one range of years, with and without
   regard to capitalization.

@@ -13,6 +13,7 @@ import {
   PAGE_GAMES,
   PHRASE_SHAPES,
   releaseOrder,
+  SEGMENTS_PATHS,
   segmentsPath,
   SHARD_NAMES,
   shardOf,
@@ -244,17 +245,17 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   }
 
   // How each run of an unspaced script in the names was split, for the page to split searches alike.
-  const segments = new Map(SHARD_NAMES.map((shard) => [shard, new Map<string, string[]>()]));
+  const segments = new Map(SEGMENTS_PATHS.map((path) => [path, new Map<string, string[]>()]));
   for (const { name } of games) {
     if (hasUnspacedScript(name.normalize('NFKC'))) {
       for (const [run, words] of segmentRuns(name)) {
-        segments.get(shardOf(run))?.set(run, words);
+        segments.get(segmentsPath(run))?.set(run, words);
       }
     }
   }
-  for (const [shard, runs] of segments) {
+  for (const [path, runs] of segments) {
     files.set(
-      segmentsPath(shard),
+      path,
       [...runs].sort(([a], [b]) => (a < b ? -1 : 1)),
     );
   }

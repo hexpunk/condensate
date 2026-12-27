@@ -58,10 +58,18 @@ export interface NameBlock {
 /** For runs of letters in unspaced scripts that names have, the words they were split into. */
 export type SegmentsFile = [run: string, words: string[]][];
 
-/** The SegmentsFile holding a run, which is split by shardOf like the words. */
-export function segmentsPath(shard: string): string {
-  return `segments/${shard}.json`;
+/**
+ * The SegmentsFile holding a run. There are fewer of these than of other shards, since a run is
+ * small: a file holds about a hundred.
+ */
+export function segmentsPath(run: string): string {
+  return SEGMENTS_PATHS[hashOf(run) % SEGMENTS_PATHS.length] ?? '';
 }
+
+export const SEGMENTS_PATHS = Array.from(
+  { length: 64 },
+  (_, i) => `segments/${i.toString(16).padStart(2, '0')}.json`,
+);
 
 export const TOP_REPLACEMENTS = 10;
 
@@ -69,13 +77,18 @@ export const SHARD_NAMES = Array.from({ length: SHARDS }, (_, i) =>
   i.toString(16).padStart(3, '0'),
 );
 
-/** The shard a word belongs to, whatever its capitalization. */
-export function shardOf(word: string): string {
+/** A hash of a word, whatever its capitalization. */
+function hashOf(word: string): number {
   let hash = 2166136261;
   for (const char of fold(word)) {
     hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16777619);
   }
-  return SHARD_NAMES[(hash >>> 0) % SHARDS] ?? '';
+  return hash >>> 0;
+}
+
+/** The shard a word belongs to, whatever its capitalization. */
+export function shardOf(word: string): string {
+  return SHARD_NAMES[hashOf(word) % SHARDS] ?? '';
 }
 
 export const MANIFEST_PATH = 'manifest.json';

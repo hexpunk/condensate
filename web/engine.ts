@@ -578,12 +578,12 @@ export class Engine {
   /** How the indexer split the runs of unspaced scripts in a term, if any names have them. */
   private async segments(term: string): Promise<Segments> {
     const runs = new Set(unspacedRuns(term));
-    const shards = await Promise.all(
-      [...new Set([...runs].map(shardOf))].map((shard) =>
-        this.cached(segmentsPath(shard), (raw: SegmentsFile) => new Map(raw)),
+    const files = await Promise.all(
+      [...new Set([...runs].map(segmentsPath))].map((path) =>
+        this.cached(path, (raw: SegmentsFile) => new Map(raw)),
       ),
     );
-    return new Map(shards.flatMap((shard) => [...shard].filter(([run]) => runs.has(run))));
+    return new Map(files.flatMap((file) => [...file].filter(([run]) => runs.has(run))));
   }
 
   private namedGames(path: string): Promise<(Game & { phrases: string[][] | undefined })[]> {
