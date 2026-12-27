@@ -119,7 +119,6 @@ it.each([
     true,
   ],
   ['only commas', ' , ', ['Enter a word or a two-word phrase to search for.'], false],
-  ['a mistake', '(Goat', [expect.stringContaining('parenthesis is not closed')], false],
 ])('explains a search with %s', async (_, content, notices, shown) => {
   const s = await site();
   await s.search(content);

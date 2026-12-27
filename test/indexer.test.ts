@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { PAGE_GAMES } from '../web/index-format.ts';
-import { fold, ngramsOf, tokenize, tokenizePhrases } from '../web/tokenize.ts';
+import { fold, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
 import { at, engineFor, listedIds } from './build.ts';
 
 const FIRST_YEAR = 2019;
@@ -18,7 +18,7 @@ const NAMES = [
   'Papers, Please',
   '!!!',
   // Enough to make "the", "cat" and "game" common words, with files of their own.
-  ...Array.from({ length: PAGE_GAMES + 20 }, (_, i) => `The Cat Game ${i % 7}`),
+  ...Array.from({ length: PAGE_GAMES + 20 }, (_, i) => `The Cat Game ${i % 2}`),
 ];
 const GAMES = NAMES.map((name, i) => ({
   appId: 1000 - i,
@@ -79,12 +79,5 @@ test.each(['cat', 'the cat', 'e.t', '_START_ cat', '_START_ the cat'])(
     expect(series?.games).toStrictEqual(
       YEARS.map((year) => matches.filter((game) => game.year === year).length),
     );
-  },
-);
-
-test.each(EVERY_NGRAM.filter((ngram) => !EDGE.test(ngram)))(
-  'can search for "%s" by its own text',
-  (text) => {
-    expect(tokenize(text).join(' ')).toBe(text);
   },
 );

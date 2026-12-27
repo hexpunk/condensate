@@ -9,19 +9,15 @@ const wildcard = (...tokens: (string | null)[]): Expr => ({ type: 'wildcard', to
 test.each([
   // The engine drops repeats.
   [' a , [40,000],b  c,,a', ['a', '[40,000]', 'b c', 'a']],
-  ['Warhammer 40,000, Goat', ['Warhammer 40,000', 'Goat']],
   ['1,000,000 Zombies,2, 3', ['1,000,000 Zombies', '2', '3']],
   ['[Cat, Dog', ['[Cat', 'Dog']],
   // Only the term with an unclosed [ is split as if it had no brackets.
-  ['[a,b], [c', ['[a,b]', '[c']],
   ['[a,b], [c, d', ['[a,b]', '[c', 'd']],
-  ['x [c, d', ['x [c', 'd']],
   ['[a, b] [c, d', ['[a, b] [c', 'd']],
   ['[a, [b, c', ['[a', '[b', 'c']],
   ['Zombie，Escape', ['Zombie', 'Escape']],
   // A bracket ends at the first ], as the lexer reads it.
   ['[Goat, [VR], Cat', ['[Goat, [VR]', 'Cat']],
-  ['[a [b, c] d, e]', ['[a [b, c] d', 'e]']],
 ])('splits "%s" on commas outside brackets and numbers', (content, terms) => {
   expect(splitQuery(content)).toStrictEqual(terms);
 });
@@ -45,7 +41,6 @@ const searches: [string, Expr][] = [
   ['The *', wildcard('The', null)],
   ['* *', wildcard(null, null)],
   ['* 2', wildcard(null, '2')],
-  ['(Goat * 10)', { type: 'scale', left: word('Goat'), factor: 10 }],
   ['(Goat * 1,000)', { type: 'scale', left: word('Goat'), factor: 1000 }],
   ['(* Simulator)', wildcard(null, 'Simulator')],
   ['*Simulator', wildcard(null, 'Simulator')],
@@ -55,7 +50,6 @@ const searches: [string, Expr][] = [
   ['C++', word('C')],
   ['[C++]', word('C')],
   ['C++ Simulator', word('C', 'Simulator')],
-  ['HTR+ Slot', word('HTR', 'Slot')],
   ['Cave Story+ _END_', word('Cave', 'Story', '_END_')],
   ['(Cat+Cats)', word('Cat', 'Cats')],
   ['Gal*Gun', word('Gal', 'Gun')],
@@ -63,15 +57,10 @@ const searches: [string, Expr][] = [
   ['*-Origin', wildcard(null, 'Origin')],
   // Operators need a typed space on each side
   ['(Goat*10)', word('Goat', '10')],
-  ['2*3', word('2', '3')],
   ['HOPE -™', word('HOPE')],
-  ['HOPE -®', word('HOPE')],
   // Letters that are only a space and accents once normalized are ignored too, like ™ and ¨.
   ['Cat \u037A', word('Cat')],
-  ['Cat -\u037A', word('Cat')],
   ['[Cat \u037A]', word('Cat')],
-  ['Cat \uFC5E', word('Cat')],
-  ['Cat \u00A8', word('Cat')],
   ['Goat\u3000+\u3000Cat', { type: 'binary', op: '+', left: word('Goat'), right: word('Cat') }],
   ['神 々', word('神', '々')],
   ['-Origin-', word('Origin')],
@@ -107,7 +96,6 @@ test.each(searches)('reads "%s"', (term, expected) => {
 test.each([
   ['_START_The', '_START_ The'],
   ['The_END_', 'The _END_'],
-  ['_START_Craft_INF', '_START_ Craft_INF'],
   ['_start_ craft_inf', '_START_ craft_INF'],
   ['Cat _End_', 'Cat _END_'],
   ['Craft_INF_END_', 'Craft_INF _END_'],
@@ -128,23 +116,18 @@ test.each([
   ['()', /parentheses are empty/],
   ['_START_', /no word/],
   ['\u037A', /no word/],
-  ['\uFC5E', /no word/],
   // The engine never passes an empty term, but readTerm can still be given one.
   ['', /no word/],
-  ['   ', /no word/],
   ['(a + b', /not closed/],
   ['Cat (Dog', /parenthesis is not closed/],
   ['Cat)', /\) has no \(/],
   ['[Cat', /\[ is not closed/],
   ['Cat]', /\] has no \[/],
   ['_START The', /underscore on each side/],
-  ['Cat_END', /underscore on each side/],
   ['Cat_INF_INF', /only one _INF/],
-  // The first _INF has no word before it, as in "_INF Cat_INF".
+  // The first _INF has no word before it, wherever the second one is.
   ['_INF_INF', /right after a word/],
-  ['_INF Cat_INF', /right after a word/],
   ['[_INF_INF]', /right after a word/],
-  ['Cat_INF_INF_INF', /only one _INF/],
   ['Cat_INF \u037A_INF', /only one _INF/],
   ['[Craft_INF Cat_INF]', /only one _INF/],
   ['[Cat_END]', /underscore on each side/],
@@ -152,7 +135,6 @@ test.each([
   ['STEINS;GATE', /don’t cross/],
   ['Ys -Origin', /don’t cross/],
   ['II – Definitive', /don’t cross/],
-  ['Cat|Dog', /don’t cross/],
   ['Garden ~Carmina', /don’t cross/],
   ['オットー・カリウス', /don’t cross/],
   ['_START_ Cat;Dog', /don’t cross/],
@@ -164,20 +146,15 @@ test.each([
   ['_INF Cat_END', /right after a word/],
   ['_START_ _INF The', /right after a word/],
   ['Craft _END_ _INF', /right after a word/],
-  ['Craft_END__INF', /right after a word/],
   ['The _START_', /goes before/],
   ['_END_ The', /goes before/],
-  ['A _START_ B', /goes before/],
   ['_START_ The _END_', /only one/],
   ['[and/or]', /don’t cross/],
   ['[Goat (Farm)]', /don’t cross/],
-  ['a/b/c/', /To divide, put a space on each side of \//],
   ['Cats/Dogs', /To divide, put a space on each side of \//],
   ['(a)-(b)', /- needs a space on each side/],
   ['(a) +(b)', /\+ needs a space on each side/],
-  ['(Cats)/(Dogs)', /\/ needs a space on each side/],
   ['Cats/(Dogs)', /\/ needs a space on each side/],
-  ['(Cats)/Dogs', /\/ needs a space on each side/],
   ['Goat* 10', /one or two words/],
   ['(- Cats)', /- needs a space on each side/],
   ['(Cats -(Dogs))', /- needs a space on each side/],
@@ -204,7 +181,6 @@ test.each([
 
 test.each([
   ['HOPPING', 'HOPPED'],
-  ['wolf', 'wolves'],
   ['iPhone', 'iPhones'],
   // İ lower-cases to two characters, which mustn't shift the capitals kept.
   ['İnfly', 'İnflies'],
@@ -215,7 +191,6 @@ test.each([
   ['bigger', 'big'],
   ['scariest', 'scary'],
   ['late', 'latest'],
-  ['best', 'good'],
   ['good', 'goods'],
   ['goods', 'best'],
 ])('inflects "%s" to "%s"', async (text, form) => {

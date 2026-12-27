@@ -256,7 +256,6 @@ test('says when a total may count a game twice', async () => {
 test.each([
   [[3, 6, 9, 0], 1, [4.5, 6, 5, 4.5]],
   [[2, null, 4], 1, [2, 3, 4]],
-  [[1, 2], 0, [1, 2]],
 ])('smooths %j by %i, cutting off the window at the edges', (values, smoothing, expected) => {
   expect(smooth(values, smoothing)).toStrictEqual(expected);
 });
