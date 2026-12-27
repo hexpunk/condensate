@@ -540,7 +540,8 @@ export class Engine {
       await Promise.all(
         terms.slice(0, MAX_TERMS).map(async (term) => {
           try {
-            const { expr, ignored } = readTerm(term, await this.segments(term));
+            const segments = await this.segments(term, options.caseInsensitive);
+            const { expr, ignored } = readTerm(term, segments);
             const found = await this.series(term, expr, options);
             return ignored.length === 0 ? found : [...found, ignoredNote(term, ignored)];
           } catch (error) {
@@ -575,15 +576,26 @@ export class Engine {
     });
   }
 
-  /** How the indexer split the runs of unspaced scripts in a term, if any names have them. */
-  private async segments(term: string): Promise<Segments> {
-    const runs = new Set(unspacedRuns(term));
+  /**
+   * How the indexer split the runs of unspaced scripts in a term, if any names have them. When
+   * capitals are ignored, a run can match one in other capitals, as rpgツクール matches RPGツクール.
+   */
+  private async segments(term: string, caseInsensitive: boolean): Promise<Segments> {
+    const runs = unspacedRuns(term);
+    const key = (run: string): string => (caseInsensitive ? fold(run) : run);
+    // segmentsPath picks the same file for every capitalization of a run.
     const files = await Promise.all(
-      [...new Set([...runs].map(segmentsPath))].map((path) =>
-        this.cached(path, (raw: SegmentsFile) => new Map(raw)),
+      [...new Set(runs.map(segmentsPath))].map((path) =>
+        this.cached(path, (raw: SegmentsFile) => raw),
       ),
     );
-    return new Map(files.flatMap((file) => [...file].filter(([run]) => runs.has(run))));
+    const stored = new Map(files.flat().map(([run, words]) => [key(run), words]));
+    return new Map(
+      runs.flatMap((run) => {
+        const words = stored.get(key(run));
+        return words ? [[run, words]] : [];
+      }),
+    );
   }
 
   private namedGames(path: string): Promise<(Game & { phrases: string[][] | undefined })[]> {

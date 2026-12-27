@@ -209,6 +209,8 @@ function spell(part: Part): string {
   return part.kind === 'edge' ? ' ' : '';
 }
 
+const MAX_FACTOR = 1_000_000;
+
 class Parser {
   readonly text: string;
   readonly lexemes: Lexeme[];
@@ -248,6 +250,10 @@ class Parser {
         const factor = this.numberAt(this.position);
         if (factor === null) {
           throw new QueryError('* can only multiply by a number');
+        }
+        // So that no line, nor a sum of lines, can grow too large for a number.
+        if (factor > MAX_FACTOR) {
+          throw new QueryError('* can multiply by up to 1,000,000');
         }
         this.position++;
         left = { type: 'scale', left, factor };

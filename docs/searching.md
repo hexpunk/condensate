@@ -13,7 +13,7 @@ measured against the number of names instead, so `_START_ The` is the percentage
 | `_START_ The`, `Escape Room _END_` | Names that start or end with a word or two. The space is optional, and `*` and `_INF` work here too. `_START_`, `_END_` and `_INF` can be lower case |
 | `(Cat + Cats)`, `(War - World War)` | Add or subtract |
 | `(Dungeon / Dungeons)` | Divide |
-| `(Goat * 10)` | Multiply by a number |
+| `(Goat * 10)` | Multiply by a number, up to 1,000,000 |
 | `[C++]` | Stop symbols from acting as operators. Names are indexed without `+` and `*`, so these are left out of the search, and the page says so. Brackets also protect commas and smileys inside parentheses, as in `([:)] + [:D])`. `_START_`, `_END_` and `_INF` still work inside |
 
 - Names are split into phrases at symbols like `/ ; | ~ ( ) [ ] 「」 ・`, at dashes with a space beside them

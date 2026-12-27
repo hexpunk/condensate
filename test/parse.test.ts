@@ -113,6 +113,8 @@ test.each([
   ['a +', /\+ needs a phrase on each side/],
   ['+ a', /\+ needs a phrase on each side/],
   ['(a / )', /\/ needs a phrase on each side/],
+  ['(Goat * 1000001)', /up to 1,000,000/],
+  [`(Goat * ${'9'.repeat(400)})`, /up to 1,000,000/],
   ['()', /parentheses are empty/],
   ['_START_', /no word/],
   ['\u037A', /no word/],
