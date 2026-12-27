@@ -61,37 +61,98 @@ date, it had passed when the latest crawl started, and the game isn't marked as 
 
 ### Files
 
-The index is split so that a visitor downloads only what a search needs. The formats are defined in
-`web/index-format.ts`. Sizes are gzipped, from December 2026. Brotli makes them 10 to 20% smaller.
+The index is split so that a search downloads only the few small files it needs. The formats are
+defined in `web/index-format.ts`. Sizes are as the site serves them, with Brotli, from December 2026.
+The few browsers without Brotli get gzip, which is about 20% larger.
 
-| Files | Contents | Loaded | Size |
-|---|---|---|---|
-| `manifest.json` | Yearly totals and the number of games | Built into `index.html` | Under 1 KB |
-| `common.json` | The list of common words | With the first two-word search or game list | 2 KB |
-| `top/` (6 files) | Yearly counts for the most common n-grams, and those at the start and end of names | When searching for only wildcards, like `*` or `_START_ *` | 4 KB each |
-| `chart/1/` (256 files) | Yearly counts for every 1-gram | When searching for one word | 3 KB typical |
-| `chart/2/` (512 files) | Yearly counts for every 2-gram | When searching for two words | 5 KB typical, 68 KB at most |
-| `chart/edge-1/` (256 files) | Yearly counts for every first and last word | When searching for one word with `_START_` or `_END_` | 3 KB typical |
-| `chart/edge-2/` (512 files) | Yearly counts for every first and last 2-gram | When searching for two words with `_START_` or `_END_` | 5 KB typical, 57 KB at most |
-| `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical, 14 KB at most |
-| `common/` (about 890 files) | Games containing each common word | When a list is opened | 4 KB typical, 13 KB at most |
-| `segments/` (64 files) | How each run of Chinese, Japanese or Thai in the names was split into words | When searching in those scripts | 2 KB typical, 3 KB at most |
+| Files | Contents | Size |
+|---|---|---|
+| `manifest.json` | The first year, the yearly totals that shares are divided by, the number of games and when the data was crawled | Under 1 KB, built into `index.html` |
+| `common.json` | Every common word, with its number of games and the year each page of its games starts | 2 KB |
+| `top/` (6 files) | For a phrase of only wildcards, like `*` or `_START_ * *`: the n-grams that are in the top ten for some range of years | 3 KB typical, 4 KB at most |
+| `chart/1/` (256 files) | Yearly counts for every 1-gram | 2 KB typical, 3 KB at most |
+| `chart/2/` (512 files) | Yearly counts for every 2-gram | 4 KB typical, 57 KB at most |
+| `chart/edge-1/` (256 files) | Yearly counts for every first and last word | 3 KB |
+| `chart/edge-2/` (512 files) | Yearly counts for every first and last 2-gram | 4 KB typical, 48 KB at most |
+| `names/` (1,024 files) | The games of every word that isn't common, in release order | 4 KB typical, 11 KB at most |
+| `common/` (886 files) | The games of each common word, 200 to a file, in release order | 3 KB typical, 10 KB at most |
+| `segments/` (64 files) | How the indexer split each run of Chinese, Japanese or Thai in the names into words | 2 KB |
 
-- A hash of the lower-cased word picks its file in `chart/`, `names/` and `segments/`. Each folder has as
-  many files as keeps them a few kilobytes, so the site has fewer files to upload and the browser fewer
-  to ask for, while a search downloads little more than it needs.
-- A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
-- `top/` holds every n-gram that is in the top ten for at least one range of years, with and without
-  regard to capitalization.
-- **Common words** are those in more than 200 games. Their games are cut into pages of 200 in release order,
-  and `common.json` gives the year each page starts.
-- The games for a 2-gram are found by loading its rarer word and picking out the names that match.
-- Some names repeat a word or use two capitalizations of it. `chart/` records those, so game counts for one
-  n-gram and for case-insensitive searches are exact.
-- Browsers don't all split Chinese, Japanese and Thai the same way, and none split them quite as the
-  indexer does. Firefox splits about one run in twelve differently, as in ビタミンガール, which the
-  indexer splits as ビタミン ガール. So `names/` and `common/` include the words we found in those
-  names, and the page splits a search with `segments/` rather than by itself.
+- **Common words** are those in more than 200 games. There were 251 in December 2026. Their games are cut into
+  pages of 200 in release order.
+- **Which file:** a hash of the folded word, lower-cased with `İ` as `i`, picks the file in `chart/`, `names/`
+  and `segments/`. So every capitalization of a word is in the same file. Each folder has as many files as
+  keeps them a few kilobytes: fewer files make the site quicker to upload and kinder to hosts that limit how
+  many it may have, while more make each search download less. A 1-gram takes less space than a 2-gram, so
+  `chart/1/` has fewer files. The counts are `CHART_FILES`, `NAMES_PATHS` and `SEGMENTS_PATHS`.
+- **Both words:** a 2-gram's counts are stored in the files of both of its words, so `* Simulator` and
+  `Goat *` each need one file.
+- **No missing files:** every file a search can ask for is written, even if it is empty, so a word no name
+  has loads an empty file rather than failing.
+- **Repeats:** some names repeat a word or use two capitalizations of it. `chart/` records those, so game
+  counts for one n-gram and for case-insensitive searches are exact.
+- **Chinese, Japanese and Thai:** browsers don't all split these the same way, and none split them quite as
+  the indexer does. Firefox splits about one run in twelve differently, as in ビタミンガール, which the
+  indexer splits as ビタミン ガール. So `names/` and `common/` include the words we found in those names, and
+  the page splits a search with `segments/` rather than by itself. A run that no released name has is split
+  by the browser.
+
+### How the page uses them
+
+**Opening the page** loads no index files. The manifest is built into `index.html`.
+
+**A search** is split at commas into up to 12 terms. For each term:
+
+1. If it has Chinese, Japanese or Thai, the page loads the `segments/` file of each run and splits the run
+   as it says.
+2. Each phrase in the term loads one chart file. Its length and whether it has `_START_` or `_END_` pick the
+   folder, and the hash of one of its words picks the file.
+   - With two words, the page uses the rarer word's file, which is the smaller. It loads `common.json` to
+     tell which is rarer. A word that isn't in it is rarer than any word that is.
+   - A wildcard next to a word uses that word's file and takes every n-gram in it that fits. With only
+     wildcards, it uses `top/`.
+   - `_INF` loads `chart/1/` for each possible base form, to find which is a word. Then each phrase it makes
+     from the forms loads its file, as above. The forms hash differently, so this is usually a few files.
+   - Ignoring case loads the same file, since all capitalizations share it.
+   - Sums and multipliers, like `(Goat + Farm)` or `(Goat * 10)`, load the files of each phrase in them.
+3. Each line's share is its counts divided by the manifest's totals. Smoothing and the range of years need
+   no files.
+
+For example, from December 2026:
+
+| Search | Files | Download |
+|---|---|---|
+| `Zombie` | One `chart/1/` file | 2 KB |
+| `Goat Simulator` | `common.json`, and the `chart/2/` file for goat | 6 KB |
+| `zombie_INF` | Four `chart/1/` files | 9 KB |
+| `* Simulator` | The `chart/2/` file for simulator, a common word | 11 KB |
+| `*` | `top/1.json` | 4 KB |
+| `_START_ Super` | One `chart/edge-1/` file | 3 KB |
+| `ビタミンガール` | A `segments/` file, `common.json` and a `chart/2/` file | 8 KB |
+| The four words searched by default | Four `chart/1/` files | 10 KB |
+
+**A game list,** opened with a line's buttons, loads for each n-gram on the line the files of its rarer word:
+
+- For a word that isn't common, its `names/` file. The page picks out the names that contain the n-gram,
+  splitting each name again, or using the stored words of a Chinese, Japanese or Thai name.
+- For a common word, its pages in `common/`, but only those that hold the chosen years. The list shows 200
+  games at a time, and "Show more" loads further pages only when it reaches them. A page holds the word in
+  every capitalization, so a list that minds capitals may need more than one page for its first 200 games.
+- A list of up to 200 games loads all its files at once, since it shows them all.
+- A line made of several n-grams, such as a case-insensitive search or `_INF`, merges their lists, oldest
+  first, each game once.
+
+### In production
+
+- The index is served from `data/<hash>/`, named after a hash of its contents. `.htaccess` lets browsers keep
+  everything in `data/` and `assets/` for good, and makes them check `index.html` on each visit. So a new
+  index reaches visitors on their next visit, and files they already have are never downloaded again.
+- The build adds a Brotli copy beside each file, and `.htaccess` sends it to browsers that accept it.
+- In the page, each file is loaded at most once per visit, however many searches need it. A load that fails
+  is forgotten, so a later search tries it again.
+- A first visit downloads about 15 KB: the page, its script and its styles. The first search adds a few
+  kilobytes for each word.
+- `npm run deploy` uploads a new `data/<hash>/` before the page that points to it, then deletes the old one.
 
 ### Why not 3-grams?
 

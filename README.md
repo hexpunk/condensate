@@ -32,7 +32,7 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
 asks for files that aren't there yet, and then removes old versions. `npm run logs` copies the server's
 logs into `logs/`.
 
-- **Compression:** the build puts a Brotli copy (`.br`) beside each file, and a first visit downloads about 16 KB
+- **Compression:** the build puts a Brotli copy (`.br`) beside each file, and a first visit downloads about 15 KB
   with them. Browsers only accept Brotli over HTTPS, so turn that on.
 - **Caching:** everything under `assets/` and `data/` can be cached forever, because the names change with
   the contents. `index.html` must be checked each time.
