@@ -27,6 +27,11 @@ If a step fails, the ones after it don't run. A failed or incomplete crawl leave
 
 Upload `dist/` to any static host. All its paths are relative, so it also works from a subfolder.
 
+`npm run deploy` builds the site and uploads it over SSH with rsync. Put the SSH login in `.env`, as
+`DEPLOY_TO=member_site@ssh.example.com`. It uploads the page last, so the page online never
+asks for files that aren't there yet, and then removes old versions. `npm run logs` copies the server's
+logs into `logs/`.
+
 - **Compression:** the build puts a Brotli copy (`.br`) beside each file, and a first visit downloads about 16 KB
   with them. Browsers only accept Brotli over HTTPS, so turn that on.
 - **Caching:** everything under `assets/` and `data/` can be cached forever, because the names change with
@@ -35,6 +40,7 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
   `mod_headers`. Make sure your upload tool includes hidden files.
 - **Cloudflare Pages and Netlify** read the caching rules from `dist/_headers` and do their own compression.
 - **Old versions:** delete the old contents of `assets/` and `data/` after uploading, or they pile up.
+  `npm run deploy` does this.
 - There are about 7,000 files, so check that the host allows that many.
 
 ## Development

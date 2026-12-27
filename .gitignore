@@ -3,6 +3,9 @@ node_modules/
 /dist/
 .env
 
+# Web server logs copied by npm run logs
+/logs/
+
 # Screenshots of failed browser tests
 /browser/failures/
 

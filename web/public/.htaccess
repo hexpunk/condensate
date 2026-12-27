@@ -12,8 +12,11 @@ RewriteCond %{HTTP:Accept-Encoding} \bbr\b
 RewriteCond %{REQUEST_FILENAME}.br -f
 RewriteRule ^(.+)$ $1.br [L,E=no-gzip:1]
 
-# Compress on the fly for the few that don't accept Brotli.
-AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json
+# Compress on the fly for the few that don't accept Brotli, where the server can. NearlyFreeSpeech.NET
+# has no mod_filter, and refuses the whole file over a command it doesn't know.
+<IfModule mod_filter.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json
+</IfModule>
 
 Header set Cache-Control "no-cache"
 Header set Cache-Control "public, max-age=31536000, immutable" env=immutable
