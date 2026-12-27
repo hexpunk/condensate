@@ -5,6 +5,9 @@ AddEncoding br .br
 # Apache otherwise takes .br to mean the Breton language.
 RemoveLanguage .br
 RewriteEngine On
+# Names under assets/ and data/ change with their contents, so they never go stale. The path here is
+# relative to this folder, so the folders the site is deployed in don't count.
+RewriteRule ^(assets|data)/ - [E=immutable:1]
 RewriteCond %{HTTP:Accept-Encoding} \bbr\b
 RewriteCond %{REQUEST_FILENAME}.br -f
 RewriteRule ^(.+)$ $1.br [L,E=no-gzip:1]
@@ -12,8 +15,6 @@ RewriteRule ^(.+)$ $1.br [L,E=no-gzip:1]
 # Compress on the fly for the few that don't accept Brotli.
 AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json
 
-# Names under assets/ and data/ change with their contents, so they never go stale.
-SetEnvIf Request_URI "/(assets|data)/" immutable
 Header set Cache-Control "no-cache"
 Header set Cache-Control "public, max-age=31536000, immutable" env=immutable
 Header merge Vary Accept-Encoding
