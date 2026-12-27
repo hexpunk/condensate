@@ -35,7 +35,7 @@ Upload `dist/` to any static host. All its paths are relative, so it also works 
   `mod_headers`. Make sure your upload tool includes hidden files.
 - **Cloudflare Pages and Netlify** read the caching rules from `dist/_headers` and do their own compression.
 - **Old versions:** delete the old contents of `assets/` and `data/` after uploading, or they pile up.
-- There are about 12,000 files, so check that the host allows that many.
+- There are about 7,000 files, so check that the host allows that many.
 
 ## Development
 

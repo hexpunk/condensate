@@ -9,6 +9,7 @@
  *   chart/<n>/<shard>.json  yearly counts of n-grams of length n containing the words whose hash is <shard>
  *   chart/edge-<n>/<shard>.json  the same for n-grams at the start or end of a name
  *   names/<shard>.json      the games containing those words, except common words
+ *   segments/<shard>.json   how the runs of unspaced scripts in the names were split into words
  *   common/<position>-<page>.json  the games containing one common word, a page at a time
  *
  * Years are counted from Manifest.firstYear. "Folded" means lower-cased.
@@ -16,7 +17,6 @@
 
 import { END, fold, isEdge, MAX_N, START } from './tokenize.ts';
 
-const SHARDS = 1024;
 const MS_PER_DAY = 86_400_000;
 export const PAGE_GAMES = 200;
 
@@ -58,37 +58,42 @@ export interface NameBlock {
 /** For runs of letters in unspaced scripts that names have, the words they were split into. */
 export type SegmentsFile = [run: string, words: string[]][];
 
-/**
- * The SegmentsFile holding a run. There are fewer of these than of other shards, since a run is
- * small: a file holds about a hundred.
- */
-export function segmentsPath(run: string): string {
-  return SEGMENTS_PATHS[hashOf(run) % SEGMENTS_PATHS.length] ?? '';
-}
-
-export const SEGMENTS_PATHS = Array.from(
-  { length: 64 },
-  (_, i) => `segments/${i.toString(16).padStart(2, '0')}.json`,
-);
-
 export const TOP_REPLACEMENTS = 10;
 
-export const SHARD_NAMES = Array.from({ length: SHARDS }, (_, i) =>
-  i.toString(16).padStart(3, '0'),
-);
+/**
+ * The files of a folder that words are spread across by a hash of the word, whatever its
+ * capitalization. Each folder has as many as keeps its files a few kilobytes.
+ */
+function shardFiles(folder: string, count: number): string[] {
+  const digits = (count - 1).toString(16).length;
+  return Array.from(
+    { length: count },
+    (_, i) => `${folder}/${i.toString(16).padStart(digits, '0')}.json`,
+  );
+}
 
-/** A hash of a word, whatever its capitalization. */
-function hashOf(word: string): number {
+/** The one of files that holds a word. */
+function fileFor(files: string[], word: string): string {
   let hash = 2166136261;
   for (const char of fold(word)) {
     hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16777619);
   }
-  return hash >>> 0;
+  return files[(hash >>> 0) % files.length] ?? '';
 }
 
-/** The shard a word belongs to, whatever its capitalization. */
-export function shardOf(word: string): string {
-  return SHARD_NAMES[hashOf(word) % SHARDS] ?? '';
+export const NAMES_PATHS = shardFiles('names', 1024);
+
+/** The NameBlock of the games containing a word that isn't common. */
+export function namesPath(word: string): string {
+  return fileFor(NAMES_PATHS, word);
+}
+
+/** Runs are small, so few files hold them all: a file holds about a hundred. */
+export const SEGMENTS_PATHS = shardFiles('segments', 64);
+
+/** The SegmentsFile holding a run. */
+export function segmentsPath(run: string): string {
+  return fileFor(SEGMENTS_PATHS, run);
 }
 
 export const MANIFEST_PATH = 'manifest.json';
@@ -117,18 +122,30 @@ export function topPath(phrase: Phrase): string {
   return `top/${edge}${lengthOf(phrase)}.json`;
 }
 
-/** The ChartShard for phrases like this one that contain a word from the shard. */
-export function chartPath(phrase: Phrase, shard: string): string {
-  return `chart/${phrase.some(isEdge) ? 'edge-' : ''}${lengthOf(phrase)}/${shard}.json`;
+/** A 1-gram takes less space than a 2-gram, so fewer files hold them. */
+const CHART_FILES = [256, 512];
+const chartFolders = new Map<string, string[]>();
+
+/** Every ChartShard for phrases like this one. */
+export function chartPaths(phrase: Phrase): string[] {
+  const length = lengthOf(phrase);
+  const folder = `chart/${phrase.some(isEdge) ? 'edge-' : ''}${length}`;
+  let files = chartFolders.get(folder);
+  if (!files) {
+    files = shardFiles(folder, CHART_FILES[length - 1] ?? 0);
+    chartFolders.set(folder, files);
+  }
+  return files;
+}
+
+/** The ChartShard for phrases like this one that contain the word. */
+export function chartPath(phrase: Phrase, word: string): string {
+  return fileFor(chartPaths(phrase), word);
 }
 
 /** The position in Manifest.totals of what a phrase is measured against. */
 export function totalOf(phrase: Phrase): number {
   return phrase.some(isEdge) ? MAX_N : lengthOf(phrase) - 1;
-}
-
-export function namesPath(shard: string): string {
-  return `names/${shard}.json`;
 }
 
 export function commonPath(position: number, page: number): string {

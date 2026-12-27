@@ -4,9 +4,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { addYears, byFrequency, mergeCase, sum } from '../web/counts.ts';
 import {
   chartPath,
+  chartPaths,
   COMMON_PATH,
   commonPath,
   MANIFEST_PATH,
+  NAMES_PATHS,
   namesPath,
   packDates,
   packYears,
@@ -15,8 +17,6 @@ import {
   releaseOrder,
   SEGMENTS_PATHS,
   segmentsPath,
-  SHARD_NAMES,
-  shardOf,
   TOP_REPLACEMENTS,
   topPath,
   totalOf,
@@ -115,9 +115,7 @@ function releasedGames(source: SteamGame[], now: number): Omit<Game, 'year'>[] {
  * Every chart file there is. Phrases at either edge share theirs, so the paths are worked out once,
  * without repeats.
  */
-const CHART_PATHS = [
-  ...new Set(PHRASE_SHAPES.flatMap((shape) => SHARD_NAMES.map((shard) => chartPath(shape, shard)))),
-];
+const CHART_PATHS = [...new Set(PHRASE_SHAPES.flatMap(chartPaths))];
 
 /** Turns the games Steam lists into the files the page loads, keyed by path. */
 export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, IndexFile> {
@@ -229,8 +227,10 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   for (const ngram of sorted) {
     tops.get(topPath(ngram.tokens))?.push(ngram);
     // An n-gram goes under each of its words, so that a wildcard in any position needs one file.
-    for (const shard of new Set(wordsOf(ngram.tokens).map(shardOf))) {
-      shards.get(chartPath(ngram.tokens, shard))?.push(ngram);
+    for (const path of new Set(
+      wordsOf(ngram.tokens).map((word) => chartPath(ngram.tokens, word)),
+    )) {
+      shards.get(path)?.push(ngram);
     }
   }
   for (const [path, list] of shards) {
@@ -260,7 +260,7 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     );
   }
 
-  const nameShards = new Map(SHARD_NAMES.map((shard) => [shard, new Set<number>()]));
+  const nameShards = new Map(NAMES_PATHS.map((path) => [path, new Set<number>()]));
   const common: CommonWord[] = [];
   for (const [word, variants] of byFolded) {
     if (variants[0]?.tokens.length !== 1) {
@@ -268,7 +268,7 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     }
     const list = allGames(variants);
     if (list.length <= PAGE_GAMES) {
-      const shard = nameShards.get(shardOf(word));
+      const shard = nameShards.get(namesPath(word));
       for (const game of list) {
         shard?.add(game);
       }
@@ -282,8 +282,8 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
     }
     common.push([word, list.length, pageYears]);
   }
-  for (const [shard, list] of nameShards) {
-    files.set(namesPath(shard), nameBlock([...list].sort((a, b) => a - b)));
+  for (const [path, list] of nameShards) {
+    files.set(path, nameBlock([...list].sort((a, b) => a - b)));
   }
 
   files.set(COMMON_PATH, common);

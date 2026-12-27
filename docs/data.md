@@ -69,16 +69,17 @@ The index is split so that a visitor downloads only what a search needs. The for
 | `manifest.json` | Yearly totals and the number of games | Built into `index.html` | Under 1 KB |
 | `common.json` | The list of common words | With the first two-word search or game list | 2 KB |
 | `top/` (6 files) | Yearly counts for the most common n-grams, and those at the start and end of names | When searching for only wildcards, like `*` or `_START_ *` | 4 KB each |
-| `chart/1/` (1,024 files) | Yearly counts for every 1-gram | When searching for one word | 1 KB typical |
-| `chart/2/` (1,024 files) | Yearly counts for every 2-gram | When searching for two words | 2 KB typical, 69 KB at most |
-| `chart/edge-1/` (1,024 files) | Yearly counts for every first and last word | When searching for one word with `_START_` or `_END_` | 1 KB typical |
-| `chart/edge-2/` (1,024 files) | Yearly counts for every first and last 2-gram | When searching for two words with `_START_` or `_END_` | 2 KB typical, 58 KB at most |
+| `chart/1/` (256 files) | Yearly counts for every 1-gram | When searching for one word | 3 KB typical |
+| `chart/2/` (512 files) | Yearly counts for every 2-gram | When searching for two words | 5 KB typical, 68 KB at most |
+| `chart/edge-1/` (256 files) | Yearly counts for every first and last word | When searching for one word with `_START_` or `_END_` | 3 KB typical |
+| `chart/edge-2/` (512 files) | Yearly counts for every first and last 2-gram | When searching for two words with `_START_` or `_END_` | 5 KB typical, 57 KB at most |
 | `names/` (1,024 files) | Games containing each word, except common words | When a list is opened | 5 KB typical, 14 KB at most |
 | `common/` (about 890 files) | Games containing each common word | When a list is opened | 4 KB typical, 13 KB at most |
 | `segments/` (64 files) | How each run of Chinese, Japanese or Thai in the names was split into words | When searching in those scripts | 2 KB typical, 3 KB at most |
 
-- A hash of the lower-cased word picks its file in `chart/`, `names/` and `segments/`. Runs are small,
-  so `segments/` has fewer files.
+- A hash of the lower-cased word picks its file in `chart/`, `names/` and `segments/`. Each folder has as
+  many files as keeps them a few kilobytes, so the site has fewer files to upload and the browser fewer
+  to ask for, while a search downloads little more than it needs.
 - A 2-gram's counts are stored under both of its words, so `* Simulator` and `Goat *` each need one file.
 - `top/` holds every n-gram that is in the top ten for at least one range of years, with and without
   regard to capitalization.

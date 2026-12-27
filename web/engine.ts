@@ -7,7 +7,6 @@ import {
   namesPath,
   releaseOrder,
   segmentsPath,
-  shardOf,
   TOP_REPLACEMENTS,
   topPath,
   totalOf,
@@ -335,7 +334,7 @@ export class Engine {
   /** Loads the table holding a phrase, from the smaller of its words' files. */
   private async phraseChart(tokens: (string | null)[]): Promise<ChartTable> {
     const word = await this.rarestWord(tokens);
-    return this.chart(word === undefined ? topPath(tokens) : chartPath(tokens, shardOf(word)));
+    return this.chart(word === undefined ? topPath(tokens) : chartPath(tokens, word));
   }
 
   private async replacements(tokens: (string | null)[], options: QueryOptions): Promise<Ngram[]> {
@@ -564,7 +563,7 @@ export class Engine {
   private async nameFiles(word: string, years: Set<number>): Promise<string[]> {
     const common = (await this.common()).get(word);
     if (!common) {
-      return [namesPath(shardOf(word))];
+      return [namesPath(word)];
     }
     const { position, pageYears } = common;
     return pageYears.flatMap((start, page) => {
