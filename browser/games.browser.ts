@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { gamesLabel, gamesWith, type FixtureGame } from './fixture.ts';
+import type { TestGame } from '../test/build.ts';
+import { gamesLabel, gamesWith } from './fixture.ts';
 import type { ListedYear } from './site.ts';
 import { useSite } from './useSite.ts';
 
@@ -12,7 +13,7 @@ const UTC_DAY = new Intl.DateTimeFormat('en-US', {
 });
 
 /** How the list should show these games, once every one is listed. */
-function listOf(games: FixtureGame[]): ListedYear[] {
+function listOf(games: TestGame[]): ListedYear[] {
   return [...Map.groupBy(games, (game) => game.date.slice(0, 4))].map(([year, inYear]) => ({
     year,
     label: gamesLabel(inYear.length),
@@ -30,13 +31,13 @@ const DEFAULT_CHART_FILES = Array.from({ length: 4 }, () =>
   expect.stringMatching(/^chart\/1\/\w+\.json$/),
 );
 
-const inYears = (games: FixtureGame[], from: number, to: number) =>
+const inYears = (games: TestGame[], from: number, to: number) =>
   games.filter(
     (game) => Number(game.date.slice(0, 4)) >= from && Number(game.date.slice(0, 4)) <= to,
   );
 
 it('lists every game of a word once, oldest first, a hundred at a time', async () => {
-  const s = site();
+  const s = await site();
   const games = gamesWith('Simulator');
   expect(await s.chips('Simulator')).toStrictEqual([
     `All ${games.length}`,
@@ -62,7 +63,7 @@ it('lists every game of a word once, oldest first, a hundred at a time', async (
 });
 
 it("a range of years lists only that range's games", async () => {
-  const s = site();
+  const s = await site();
   await s.clickInRow('Simulator', '2012–2014');
   const games = inYears(gamesWith('Simulator'), 2012, 2014);
   const list = await s.listAll('Simulator');
@@ -71,8 +72,7 @@ it("a range of years lists only that range's games", async () => {
 });
 
 it('only searched years have games to list', async () => {
-  const s = site();
-  await s.load('?content=Zombie&year_start=2015&year_end=2016');
+  const s = await site('?content=Zombie&year_start=2015&year_end=2016');
   const games = inYears(gamesWith('Zombie'), 2015, 2016);
   expect(await s.chips('Zombie')).toStrictEqual([`All ${games.length}`, '2015', '2016']);
   await s.clickInRow('Zombie', 'All');
@@ -82,7 +82,7 @@ it('only searched years have games to list', async () => {
 });
 
 it('clicking the open button closes the list, and opening it again starts over', async () => {
-  const s = site();
+  const s = await site();
   const total = gamesWith('Simulator').length;
   const open = () => s.page.$$eval('.games:not([hidden])', (panels) => panels.length);
   const expanded = () =>
@@ -106,8 +106,7 @@ it('clicking the open button closes the list, and opening it again starts over',
 });
 
 it('a sum counts games in both lines once, once all of them are listed', async () => {
-  const s = site();
-  await s.load('?content=(Goat %2B Farm)');
+  const s = await site('?content=(Goat %2B Farm)');
   const both = gamesWith(['Goat', 'Farm']);
   const counted = gamesWith('Goat').length + gamesWith('Farm').length;
   expect(counted).toBeGreaterThan(both.length);
@@ -120,8 +119,7 @@ it('a sum counts games in both lines once, once all of them are listed', async (
 });
 
 it("_INF lists each form of the word, and other words that start with it aren't", async () => {
-  const s = site();
-  await s.load('?content=Craft_INF');
+  const s = await site('?content=Craft_INF');
   await s.clickInRow('Craft_INF', 'All');
   const list = await s.listAll('Craft_INF');
   expect(list.years.flatMap((year) => year.games.map((game) => game.name))).toStrictEqual([
@@ -135,7 +133,7 @@ it("_INF lists each form of the word, and other words that start with it aren't"
 it.each(['Pacific/Honolulu', 'Pacific/Kiritimati'])(
   'release dates are the same in %s',
   async (zone) => {
-    const s = site();
+    const s = await site();
     await s.page.emulateTimezone(zone);
     await s.clickInRow('Zombie', 'All');
     expect((await s.listAll('Zombie')).years).toStrictEqual(listOf(gamesWith('Zombie')));
@@ -143,7 +141,7 @@ it.each(['Pacific/Honolulu', 'Pacific/Kiritimati'])(
 );
 
 it('a list that fails to load can be tried again', async () => {
-  const s = site();
+  const s = await site();
   const stop = await s.failRequests('/names/');
   await s.clickInRow('Zombie', 'All');
   expect(await s.list('Zombie')).toStrictEqual({
@@ -158,7 +156,7 @@ it('a list that fails to load can be tried again', async () => {
 });
 
 it('loads only the files a list needs, and each only once', async () => {
-  const s = site();
+  const s = await site();
   const since = (before: number) => s.loaded.slice(before);
   expect(s.loaded).toStrictEqual(DEFAULT_CHART_FILES);
 

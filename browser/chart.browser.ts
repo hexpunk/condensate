@@ -17,7 +17,7 @@ const tooltip = (s: Site) =>
   }));
 
 it('shows the default search', async () => {
-  const s = site();
+  const s = await site();
   expect(await s.terms()).toStrictEqual(DEFAULT_TERMS);
   expect((await s.labels()).toSorted()).toStrictEqual(DEFAULT_TERMS.toSorted());
   expect(await s.lines()).toStrictEqual({ drawn: 4, dimmed: 0 });
@@ -29,7 +29,7 @@ it('shows the default search', async () => {
 });
 
 it("the arrow keys step through the years, with each line's games that year", async () => {
-  const s = site();
+  const s = await site();
   await s.page.$eval('#chart svg', (svg) => (svg as SVGElement).focus());
   // From the first year, then on from there, and past the last.
   for (const [presses, year] of [
@@ -55,7 +55,7 @@ it("the arrow keys step through the years, with each line's games that year", as
 });
 
 it('hovering near a line picks it out in the tooltip', async () => {
-  const s = site();
+  const s = await site();
   const { x, y } = await s.pointOnLine(DEFAULT_TERMS.indexOf('Dungeon'), 0.6);
   await s.page.mouse.move(x, y);
   const shown = await tooltip(s);
@@ -68,7 +68,7 @@ it('hovering near a line picks it out in the tooltip', async () => {
 });
 
 it('clicking lines focuses them, and double-clicking shows them all again', async () => {
-  const s = site();
+  const s = await site();
   const first = await s.pointOnLine(0, 0.6);
   await s.page.mouse.click(first.x, first.y);
   expect(await s.lines()).toStrictEqual({ drawn: 4, dimmed: 3 });
@@ -80,8 +80,7 @@ it('clicking lines focuses them, and double-clicking shows them all again', asyn
 });
 
 it('right-clicking a combined line merges it, and right-clicking it again splits it', async () => {
-  const s = site();
-  await s.load('?content=* Simulator,Zombie');
+  const s = await site('?content=* Simulator,Zombie');
   const split = ['* Simulator', ...SIMULATED.map((word) => `${word} Simulator`), 'Zombie'];
   expect((await s.terms()).toSorted()).toStrictEqual(split.toSorted());
 
@@ -101,8 +100,7 @@ it('right-clicking a combined line merges it, and right-clicking it again splits
 });
 
 it('after eight colours, lines and their keys are dashed', async () => {
-  const s = site();
-  await s.load('?content=* Simulator,Zombie');
+  const s = await site('?content=* Simulator,Zombie');
   const dashes = await s.page.evaluate(() => ({
     lines: [...document.querySelectorAll('#chart path.series-line')].map((line) =>
       line.classList.contains('dashed'),
@@ -121,9 +119,8 @@ it('after eight colours, lines and their keys are dashed', async () => {
 });
 
 it('the Split and Merge buttons do the same as right-clicking', async () => {
-  const s = site();
   // Every case of a word starts merged, and a sum can't be split.
-  await s.load('?content=goat,(Cat %2B Cats)&case_insensitive=true');
+  const s = await site('?content=goat,(Cat %2B Cats)&case_insensitive=true');
   expect(await s.terms()).toStrictEqual(['goat (All)', '(Cat + Cats)']);
   await s.clickInRow('goat (All)', 'Split');
   expect(await s.terms()).toStrictEqual(['goat (All)', 'Goat', 'GOAT', 'goat', '(Cat + Cats)']);
@@ -135,15 +132,8 @@ it('the Split and Merge buttons do the same as right-clicking', async () => {
 });
 
 it('the table has a row for each year and a column for each line', async () => {
-  const s = site();
-  const read = () =>
-    s.page.$eval('#table', (t) =>
-      [...t.querySelectorAll('tr')].map((row) => [...row.cells].map((cell) => cell.textContent)),
-    );
-  // It's filled in when it opens.
-  await s.page.click('#table-view summary');
-  await s.page.waitForSelector('#table tbody tr');
-  const table = await read();
+  const s = await site();
+  const table = await s.table();
   expect(table[0]).toStrictEqual(['Year', ...DEFAULT_TERMS]);
   expect(table.slice(1).map((row) => row[0])).toStrictEqual(
     Array.from({ length: 19 }, (_, i) => String(2006 + i)),
@@ -153,16 +143,16 @@ it('the table has a row for each year and a column for each line', async () => {
   }
   // And kept up to date while it's open.
   await s.search('Goat');
-  expect((await read())[0]).toStrictEqual(['Year', 'Goat']);
+  expect((await s.table())[0]).toStrictEqual(['Year', 'Goat']);
 });
 
 it('fits on a phone without scrolling sideways', async () => {
-  const s = site();
+  const s = await site();
   await s.page.setViewport({ width: 390, height: 800 });
   await s.load('?content=* Simulator,(Goat %2B Farm),Craft_INF');
   expect(await s.overflow()).toBe(0);
   await s.clickInRow('Goat Simulator', 'All');
   await s.list('Goat Simulator');
-  await s.page.click('#table-view summary');
+  await s.table();
   expect(await s.overflow()).toBe(0);
 });

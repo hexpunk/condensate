@@ -50,14 +50,6 @@ function becomesSpace(char: string): boolean {
 }
 
 /**
- * Whether text has letters or digits once normalized. ™ and ¨ have none, and nor do the letters,
- * like ͺ, that are only a space and accents once normalized.
- */
-export function hasLetters(text: string): boolean {
-  return /[\p{L}\p{N}]/u.test(normalize(text));
-}
-
-/**
  * Like normalize(), but leaves alone the characters it would turn into spaces, so that only spaces
  * typed as spaces separate a search's operators. Tokenizing the words still turns them into spaces.
  */
@@ -120,7 +112,7 @@ export function ngramsOf(phrases: string[][]): string[][] {
 
 /** The words of a phrase, without wildcards and edges. */
 export function wordsOf(tokens: (string | null)[]): string[] {
-  return tokens.filter((token) => token !== null).filter((token) => !isEdge(token));
+  return tokens.filter((token): token is string => token !== null && !isEdge(token));
 }
 
 /** Lists the n-grams at the start and end of a name, marked with START and END. */

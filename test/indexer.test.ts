@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { PAGE_GAMES } from '../web/index-format.ts';
 import { fold, ngramsOf, tokenize, tokenizePhrases } from '../web/tokenize.ts';
-import { at, engineFor } from './build.ts';
+import { at, engineFor, listedIds } from './build.ts';
 
 const FIRST_YEAR = 2019;
 const LAST_YEAR = 2022;
@@ -64,8 +64,7 @@ test.each(EVERY_NGRAM)('matches a direct count of "%s"', async (text) => {
     expect(series?.values[i]).toBeCloseTo(occurrences / total, 12);
     expect(series?.games[i]).toBe(matches.filter((game) => game.year === year).length);
   }
-  const listed = await Array.fromAsync(engine.listGames([text], YEARS));
-  expect(listed.map((game) => game.appId)).toStrictEqual(
+  expect(await listedIds(engine, [text], YEARS)).toStrictEqual(
     matches.sort((a, b) => a.year - b.year || a.appId - b.appId).map((game) => game.appId),
   );
 });

@@ -10,19 +10,13 @@ const DEFAULT_CONTENT = DEFAULT_TERMS.join(',');
 const value = (s: Site, selector: string) =>
   s.page.$eval(selector, (e) => (e as HTMLInputElement).value);
 
-/** How many years the data table has, opening it if it's closed, since it's filled in then. */
-async function tableRows(s: Site): Promise<number> {
-  if (!(await s.page.$eval('#table-view', (e) => (e as HTMLDetailsElement).open))) {
-    await s.page.click('#table-view summary');
-    await s.page.waitForSelector('#table tbody tr');
-  }
-  return s.page.$$eval('#table tbody tr', (rows) => rows.length);
-}
+/** How many years the data table has. */
+const tableRows = async (s: Site) => (await s.table()).length - 1;
 
 const resultsShown = (s: Site) => s.page.$eval('#results', (e) => !(e as HTMLElement).hidden);
 
 it('sending the form searches, and Back and Forward go between searches', async () => {
-  const s = site();
+  const s = await site();
   await s.search('Goat, Cat');
   expect(await s.terms()).toStrictEqual(['Goat', 'Cat']);
   expect(await s.page.title()).toBe('Goat, Cat - Condensate');
@@ -41,8 +35,9 @@ it('sending the form searches, and Back and Forward go between searches', async 
 });
 
 it('a link to a search fills in the form', async () => {
-  const s = site();
-  await s.load('?content=Goat&year_start=2010&year_end=2020&smoothing=3&case_insensitive=true');
+  const s = await site(
+    '?content=Goat&year_start=2010&year_end=2020&smoothing=3&case_insensitive=true',
+  );
   expect(await value(s, '#content')).toBe('Goat');
   expect(await value(s, '#year-start')).toBe('2010');
   expect(await value(s, '#year-end')).toBe('2020');
@@ -58,14 +53,13 @@ it.each([
   ['the wrong way round', '?content=Goat&year_start=2020&year_end=2010', '2020', '2020'],
   ['not numbers', '?content=Goat&year_start=soon&year_end=', '2006', '2024'],
 ])("a link's years %s are kept within the data", async (_, query, start, end) => {
-  const s = site();
-  await s.load(query);
+  const s = await site(query);
   expect([await value(s, '#year-start'), await value(s, '#year-end')]).toStrictEqual([start, end]);
   expect(await tableRows(s)).toBe(Number(end) - Number(start) + 1);
 });
 
 it('the arrows beside the years step them, within the data', async () => {
-  const s = site();
+  const s = await site();
   const click = async (arrow: string) => {
     await s.page.click(arrow);
     await s.settled();
@@ -80,7 +74,7 @@ it('the arrows beside the years step them, within the data', async () => {
 });
 
 it('years typed the wrong way round are swapped', async () => {
-  const s = site();
+  const s = await site();
   await s.page.$eval('#year-start', (e) => {
     (e as HTMLInputElement).value = '2020';
   });
@@ -96,7 +90,7 @@ it('years typed the wrong way round are swapped', async () => {
 });
 
 it('changing the options searches again', async () => {
-  const s = site();
+  const s = await site();
   await s.search('goat');
   expect(await s.terms()).toStrictEqual(['goat']);
   await s.page.click('#case-insensitive');
@@ -127,14 +121,14 @@ it.each([
   ['only commas', ' , ', ['Enter a word or a two-word phrase to search for.'], false],
   ['a mistake', '(Goat', [expect.stringContaining('parenthesis is not closed')], false],
 ])('explains a search with %s', async (_, content, notices, shown) => {
-  const s = site();
+  const s = await site();
   await s.search(content);
   expect(await s.notices()).toStrictEqual(notices);
   expect(await resultsShown(s)).toBe(shown);
 });
 
 it('says so when the data for a search fails to load, and loads it on the next try', async () => {
-  const s = site();
+  const s = await site();
   const stop = await s.failRequests('/chart/');
   await s.search('Cat');
   expect(await s.notices()).toStrictEqual([
@@ -149,7 +143,7 @@ it('says so when the data for a search fails to load, and loads it on the next t
 });
 
 it("says so when the page can't start", async () => {
-  const s = site();
+  const s = await site();
   await s.page.setRequestInterception(true);
   s.page.on('request', (request) => {
     if (!request.isNavigationRequest()) {

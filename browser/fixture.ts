@@ -1,4 +1,6 @@
 import type { SteamGame } from '../src/steam.ts';
+import { steamGames } from '../test/build.ts';
+import type { TestGame } from '../test/build.ts';
 
 /**
  * The games the browser tests search, made up so that the tests don't need a crawl and can check
@@ -7,13 +9,6 @@ import type { SteamGame } from '../src/steam.ts';
 
 /** When these games were crawled. */
 export const CRAWLED_AT = Date.parse('2025-01-01T12:00:00Z') / 1000;
-
-export interface FixtureGame {
-  appId: number;
-  name: string;
-  /** The release date as YYYY-MM-DD. */
-  date: string;
-}
 
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -57,15 +52,11 @@ const RELEASED = [
   { name: 'Goat Farm Tycoon', date: '2021-02-02' },
 ];
 
-export const GAMES: FixtureGame[] = RELEASED.map((game, i) => ({ appId: 1000 + i, ...game }));
+export const GAMES: TestGame[] = RELEASED.map((game, i) => ({ appId: 1000 + i, ...game }));
 
 /** The games as Steam would list them, with one that isn't out yet. */
 export const STEAM_GAMES: SteamGame[] = [
-  ...GAMES.map(({ appId, name, date }) => ({
-    appId,
-    name,
-    release: { steam_release_date: Date.parse(`${date}T20:00:00Z`) / 1000 },
-  })),
+  ...steamGames(GAMES),
   { appId: 9999, name: 'Zombie Sequel', release: { is_coming_soon: true } },
 ];
 
@@ -73,10 +64,7 @@ export const STEAM_GAMES: SteamGame[] = [
  * The games with any of these words in their names, in the order the page lists them: by date,
  * then by app.
  */
-export function gamesWith(
-  words: string | string[],
-  { caseInsensitive = false } = {},
-): FixtureGame[] {
+export function gamesWith(words: string | string[], { caseInsensitive = false } = {}): TestGame[] {
   const fold = (text: string) => (caseInsensitive ? text.toLowerCase() : text);
   const wanted = new Set([words].flat().map(fold));
   return GAMES.filter((game) => game.name.split(' ').some((word) => wanted.has(fold(word)))).sort(

@@ -3,7 +3,7 @@ import { Engine, smooth } from '../web/engine.ts';
 import type { QueryOptions } from '../web/engine.ts';
 import { COMMON_PATH, packDates, PAGE_GAMES } from '../web/index-format.ts';
 import type { Manifest, NameBlock } from '../web/index-format.ts';
-import { at, engineFor, yearsBetween } from './build.ts';
+import { at, engineFor, listedIds, yearsBetween } from './build.ts';
 
 const NOW = at('2024-01-01');
 
@@ -45,8 +45,7 @@ async function appIds(
   start: number,
   end: number,
 ): Promise<number[]> {
-  const years = yearsBetween(start, end);
-  return (await Array.fromAsync(from.listGames(texts, years))).map((game) => game.appId);
+  return listedIds(from, texts, yearsBetween(start, end));
 }
 
 test('leaves out games that are unreleased or have no name', () => {

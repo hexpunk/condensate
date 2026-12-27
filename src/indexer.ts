@@ -107,6 +107,14 @@ function releasedGames(source: SteamGame[], now: number): Omit<Game, 'year'>[] {
     .sort((a, b) => releaseOrder(a.date, a.appId, b.date, b.appId));
 }
 
+/**
+ * Every chart file there is. Phrases at either edge share theirs, so the paths are worked out once,
+ * without repeats.
+ */
+const CHART_PATHS = [
+  ...new Set(PHRASE_SHAPES.flatMap((shape) => SHARD_NAMES.map((shard) => chartPath(shape, shard)))),
+];
+
 /** Turns the games Steam lists into the files the page loads, keyed by path. */
 export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, IndexFile> {
   const released = releasedGames(source, crawledAt);
@@ -170,6 +178,10 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
   };
   const chartShard = (list: Ngram[]): ChartShard => {
     const shard: ChartShard = { ngrams: [], foldedRepeats: [] };
+    // Most shards of a small index are empty.
+    if (list.length === 0) {
+      return shard;
+    }
     for (const ngram of list) {
       const occurrences = packYears(ngram.occurrences);
       const repeats = repeatsOf([ngram]);
@@ -206,14 +218,8 @@ export function buildIndex(source: SteamGame[], crawledAt: number): Map<string, 
 
   // Every file a search can ask for is written, even an empty one, so that no search fails to load
   // one, as for an unknown word or for "* *" when no name has two words.
-  const shards = new Map<string, Ngram[]>();
-  const tops = new Map<string, Ngram[]>();
-  for (const shape of PHRASE_SHAPES) {
-    tops.set(topPath(shape), []);
-    for (const shard of SHARD_NAMES) {
-      shards.set(chartPath(shape, shard), []);
-    }
-  }
+  const shards = new Map(CHART_PATHS.map((path) => [path, [] as Ngram[]]));
+  const tops = new Map(PHRASE_SHAPES.map((shape) => [topPath(shape), [] as Ngram[]]));
   for (const ngram of sorted) {
     tops.get(topPath(ngram.tokens))?.push(ngram);
     // An n-gram goes under each of its words, so that a wildcard in any position needs one file.

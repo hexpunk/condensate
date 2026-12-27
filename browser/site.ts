@@ -38,6 +38,18 @@ export class SiteBrowser {
   static async launch(): Promise<SiteBrowser> {
     const profile = await mkdtemp(join(tmpdir(), 'condensate-firefox-'));
     const watchdog = startWatchdog(profile);
+    // Firefox takes longest to start, so it starts while the index is built and served.
+    const launching = puppeteer.launch({
+      browser: 'firefox',
+      executablePath: process.env.FIREFOX ?? '/usr/bin/firefox',
+      headless: true,
+      userDataDir: profile,
+      timeout: 20_000,
+      // How long any one thing asked of the page can take, in case it hangs.
+      protocolTimeout: 20_000,
+    });
+    // It's waited for below, but it can fail before then.
+    launching.catch(() => undefined);
     let server: ViteDevServer | undefined;
     try {
       const index = join(profile, 'index');
@@ -62,17 +74,9 @@ export class SiteBrowser {
         },
       });
       await server.listen();
-      const browser = await puppeteer.launch({
-        browser: 'firefox',
-        executablePath: process.env.FIREFOX ?? '/usr/bin/firefox',
-        headless: true,
-        userDataDir: profile,
-        timeout: 20_000,
-        // How long any one thing asked of the page can take, in case it hangs.
-        protocolTimeout: 20_000,
-      });
-      return new SiteBrowser(server, browser, watchdog);
+      return new SiteBrowser(server, await launching, watchdog);
     } catch (error) {
+      await (await launching.catch(() => undefined))?.close();
       watchdog.stdin!.end();
       await server?.close();
       throw error;
@@ -356,6 +360,22 @@ export class Site {
       list = await this.list(term);
     }
     return list;
+  }
+
+  /**
+   * The cells of the data table, a row for each year after the headings. Opens it if it's closed,
+   * since it's only filled in while it's open.
+   */
+  async table(): Promise<string[][]> {
+    if (!(await this.page.$eval('#table-view', (e) => (e as HTMLDetailsElement).open))) {
+      await this.page.click('#table-view summary');
+      await this.page.waitForSelector('#table tbody tr');
+    }
+    return this.page.$eval('#table', (table) =>
+      [...table.querySelectorAll('tr')].map((row) =>
+        [...row.cells].map((cell) => cell.textContent),
+      ),
+    );
   }
 
   /** How far the page is wider than the window, which is 0 unless it scrolls sideways. */

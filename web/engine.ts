@@ -1,4 +1,4 @@
-import { addYears, byFrequency, mergeCase, sum } from './counts.ts';
+import { addYears, byFrequency, byTotal, mergeCase, sum } from './counts.ts';
 import { formatYears } from './format.ts';
 import {
   chartPath,
@@ -18,7 +18,7 @@ import type { ChartShard, CommonWord, Manifest, NameBlock, YearCounts } from './
 import { inflections } from './inflect.ts';
 import { QueryError, readTerm, splitQuery } from './parse.ts';
 import type { Expr } from './parse.ts';
-import { fold, isEdge, ngramsOf, tokenizePhrases, wordsOf } from './tokenize.ts';
+import { fold, ngramsOf, tokenizePhrases, wordsOf } from './tokenize.ts';
 
 const MAX_TERMS = 12;
 export const MAX_SMOOTHING = 50;
@@ -135,9 +135,10 @@ function phraseText(expr: Leaf): string {
 
 /** Explains why a phrase found nothing. */
 function notFound(term: string, expr: Leaf, options: QueryOptions): string {
-  const words = wordsOf(expr.tokens).join(' ');
+  const words = wordsOf(expr.tokens);
+  const text = words.join(' ');
   const suffix =
-    options.caseInsensitive || words.toLowerCase() === words.toUpperCase()
+    options.caseInsensitive || text.toLowerCase() === text.toUpperCase()
       ? ''
       : ' with that capitalization';
   if (expr.type !== 'wildcard') {
@@ -145,7 +146,7 @@ function notFound(term: string, expr: Leaf, options: QueryOptions): string {
   }
   // Unlike other searches, wildcards only look at the chosen years.
   const { yearStart, yearEnd } = options;
-  const word = expr.tokens.find((token) => token !== null && !isEdge(token));
+  const [word] = words;
   const problem =
     word && expr.tokens.length === 2
       ? `has a word right ${word === expr.tokens[0] ? 'after' : 'before'} “${word}”`
@@ -159,8 +160,6 @@ class ChartTable {
   private readonly byText: Map<string, { occurrences: YearCounts; repeats: YearCounts }>;
   private readonly byFolded: Map<string, string[]>;
   private readonly foldedRepeats: Map<string, YearCounts>;
-  /** The words of each text, split once, since every wildcard search looks at all of them. */
-  private readonly words = new Map<string, string[]>();
 
   constructor(shard: ChartShard, years: number) {
     this.years = years;
@@ -221,49 +220,50 @@ class ChartTable {
   }
 
   /**
-   * The `limit` n-grams that fit a phrase most often in the years from `first` to `last`, as year
+   * The n-grams that fit a phrase most often in the years from `first` to `last`, as year
    * indexes, in which null stands for any word. Ties go to the most common in all years, then to the
    * first alphabetically, as with byFrequency. They are ranked from the packed counts, and only the
    * ones kept are unpacked.
    */
-  top(
-    phrase: (string | null)[],
-    caseInsensitive: boolean,
-    first: number,
-    last: number,
-    limit: number,
-  ): Ngram[] {
-    const wanted = phrase.map((word) => (word !== null && caseInsensitive ? fold(word) : word));
-    const fits = (text: string): boolean => {
-      let words = this.words.get(text);
-      if (!words) {
-        words = text.split(' ');
-        this.words.set(text, words);
-      }
-      return wanted.every((word, i) => word === null || word === words[i]);
-    };
-    const groups = caseInsensitive
-      ? [...this.byFolded].filter(([folded]) => fits(folded))
-      : [...this.byText.keys()].filter(fits).map((text): [string, string[]] => [text, [text]]);
-    const ranked = groups.map(([key, texts]) => {
+  top(phrase: (string | null)[], caseInsensitive: boolean, first: number, last: number): Ngram[] {
+    // Words have no spaces, so a word of the phrase is any run of other characters.
+    const fits = new RegExp(
+      `^${phrase
+        .map((word) =>
+          word === null
+            ? '[^ ]+'
+            : (caseInsensitive ? fold(word) : word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+        )
+        .join(' ')}$`,
+      'u',
+    );
+    const ranked: { key: string; text: string; inYears: number; total: number }[] = [];
+    const add = (key: string, texts: string[]): void => {
       const counts = texts.map((text) => ({ text, ...this.count(text, first, last) }));
-      // A merged n-gram is named after its most common capitalization, as in mergeCase.
-      const name = counts.reduce((best, variant) =>
-        variant.total > best.total || (variant.total === best.total && variant.text < best.text)
-          ? variant
-          : best,
-      ).text;
-      return {
-        key,
-        name,
-        inYears: sum(counts.map((variant) => variant.inYears)),
-        total: sum(counts.map((variant) => variant.total)),
-      };
-    });
+      const inYears = sum(counts.map((variant) => variant.inYears));
+      if (inYears > 0) {
+        // Named after its most common capitalization, as in mergeCase.
+        const text = counts.toSorted(byTotal)[0]?.text ?? key;
+        ranked.push({ key, text, inYears, total: sum(counts.map((variant) => variant.total)) });
+      }
+    };
+    if (caseInsensitive) {
+      // All of a text's capitalizations are counted as one.
+      for (const [folded, variants] of this.byFolded) {
+        if (fits.test(folded)) {
+          add(folded, variants);
+        }
+      }
+    } else {
+      for (const text of this.byText.keys()) {
+        if (fits.test(text)) {
+          add(text, [text]);
+        }
+      }
+    }
     return ranked
-      .filter(({ inYears }) => inYears > 0)
-      .sort((a, b) => b.inYears - a.inYears || b.total - a.total || (a.name < b.name ? -1 : 1))
-      .slice(0, limit)
+      .sort((a, b) => b.inYears - a.inYears || byTotal(a, b))
+      .slice(0, TOP_REPLACEMENTS)
       .flatMap(({ key }) => (caseInsensitive ? this.merged(key) : this.exact(key)));
   }
 }
@@ -336,13 +336,7 @@ export class Engine {
       Array.from({ length: this.years }, (_, year) => year),
       options,
     );
-    return table.top(
-      tokens,
-      options.caseInsensitive,
-      kept[0] ?? 0,
-      kept.at(-1) ?? -1,
-      TOP_REPLACEMENTS,
-    );
+    return table.top(tokens, options.caseInsensitive, kept[0] ?? 0, kept.at(-1) ?? -1);
   }
 
   private async inflected(
@@ -462,9 +456,11 @@ export class Engine {
   ): Promise<(Series | string)[]> {
     const { values, groups, missing } = await this.evaluate(expr, options);
     const composed = expr.type === 'binary' || expr.type === 'scale';
-    const notices = composed
-      ? [...new Set(missing.map((part) => notFound(phraseText(part), part, options)))]
-      : missing.map((part) => notFound(term, part, options));
+    const notices = [
+      ...new Set(
+        missing.map((part) => notFound(composed ? phraseText(part) : term, part, options)),
+      ),
+    ];
     // An n-gram used twice, as in (a / (a + b)), only counts once towards the games.
     const distinct = [
       ...new Map(

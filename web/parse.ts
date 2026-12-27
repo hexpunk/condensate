@@ -1,6 +1,5 @@
 import {
   END,
-  hasLetters,
   isEdge,
   MAX_N,
   normalizeQuery,
@@ -31,8 +30,6 @@ type Part =
 interface Lexeme {
   kind: 'op' | 'wildcard' | 'text' | 'literal';
   value: string;
-  /** What text and literals hold, as readParts() reads it. Operators and wildcards hold none. */
-  parts: Part[];
   /** Where it is in the term, brackets included. */
   start: number;
   end: number;
@@ -64,7 +61,6 @@ const INFLECTION = /_INF(?![\p{L}\p{M}\p{N}])/iu;
 const POS_TAG = /(^|[^_])_(NOUN|PROPN|VERB|ADJ|ADV|PRON|DET|ADP|NUM|CONJ|PRT|ROOT)_?$/;
 /** _START_ or _END_ missing an underscore, as in "_START The" or "Cat_END". */
 const BROKEN_EDGE = /(^|[^_])_(START|END)$|^(START|END)_$/i;
-const ONE_INFLECTION = 'only one _INF is allowed per phrase';
 const DIGIT = /^\p{N}$/u;
 
 /**
@@ -144,13 +140,13 @@ function lex(term: string): { text: string; lexemes: Lexeme[] } {
     const [whole, smiley, literal = smiley, op, wildcard, word, bracket] = match;
     const place = { start: match.index, end: match.index + whole.length };
     if (literal !== undefined) {
-      lexemes.push({ kind: 'literal', value: literal, parts: readParts(literal), ...place });
+      lexemes.push({ kind: 'literal', value: literal, ...place });
     } else if (op !== undefined) {
-      lexemes.push({ kind: 'op', value: op, parts: [], ...place });
+      lexemes.push({ kind: 'op', value: op, ...place });
     } else if (wildcard !== undefined) {
-      lexemes.push({ kind: 'wildcard', value: wildcard, parts: [], ...place });
+      lexemes.push({ kind: 'wildcard', value: wildcard, ...place });
     } else if (word !== undefined) {
-      lexemes.push({ kind: 'text', value: word, parts: readParts(word), ...place });
+      lexemes.push({ kind: 'text', value: word, ...place });
     } else if (bracket === '[') {
       throw new QueryError('a [ is not closed');
     } else if (bracket === ']') {
@@ -279,9 +275,6 @@ class Parser {
 
     const addWords = (text: string): void => {
       const words = tokenize(text);
-      if (words.length === 0 && hasLetters(text)) {
-        throw new QueryError(`“${text}” is not indexed as a word on its own`);
-      }
       // Smileys like :) are the only words with these symbols.
       const kept = words.join(' ');
       for (const symbol of text.match(OPERATOR_SYMBOLS) ?? []) {
@@ -304,7 +297,7 @@ class Parser {
       } else {
         // A second _INF is reported before the word it follows is read.
         if (inflect !== null) {
-          throw new QueryError(ONE_INFLECTION);
+          throw new QueryError('only one _INF is allowed per phrase');
         }
         addWords(part.word);
         if (tokens.length === 0 || isEdge(tokens.at(-1) ?? null)) {
@@ -321,7 +314,7 @@ class Parser {
         lexeme?.kind === 'literal' ||
         (lexeme?.kind === 'text' && !/^[-+/]$/.test(lexeme.value))
       ) {
-        lexeme.parts.forEach(addPart);
+        readParts(lexeme.value).forEach(addPart);
       } else if (lexeme?.kind === 'wildcard') {
         tokens.push(null);
       } else if (
@@ -403,7 +396,9 @@ class Parser {
       end = lexeme.end;
       // A wildcard stands for a word, and a marker for nothing.
       typed +=
-        lexeme.kind === 'op' || lexeme.kind === 'wildcard' ? 'x' : lexeme.parts.map(spell).join('');
+        lexeme.kind === 'op' || lexeme.kind === 'wildcard'
+          ? 'x'
+          : readParts(lexeme.value).map(spell).join('');
     }
     if (tokenizePhrases(typed).length > 1) {
       const divide = typed.includes('/') ? '. To divide, put a space on each side of /' : '';

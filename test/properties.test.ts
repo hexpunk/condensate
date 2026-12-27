@@ -2,7 +2,7 @@ import { fc, test } from '@fast-check/vitest';
 import { expect, vi } from 'vitest';
 import type { Engine, QueryOptions, Series } from '../web/engine.ts';
 import { fold, ngramsOf, normalizeQuery, SMILEY, tokenizePhrases } from '../web/tokenize.ts';
-import { at, engineFor } from './build.ts';
+import { at, engineFor, listedIds } from './build.ts';
 
 /**
  * Searches for made-up names full of unusual characters, checked against counts made directly
@@ -66,6 +66,17 @@ function build(games: Named[]) {
 /** The tokens of every n-gram of a name, edges included. */
 const ngramsOfName = (text: string) => ngramsOf(tokenizePhrases(text));
 
+/** Each game's n-grams, worked out once, since every search checks every game. */
+const ngramsOfGame = new WeakMap<Named, string[][]>();
+function ngramsOfNamed(game: Named): string[][] {
+  let ngrams = ngramsOfGame.get(game);
+  if (!ngrams) {
+    ngrams = ngramsOfName(game.name);
+    ngramsOfGame.set(game, ngrams);
+  }
+  return ngrams;
+}
+
 const same = (a: string[], b: string[], caseInsensitive: boolean) =>
   a.length === b.length &&
   a.every((token, i) => (caseInsensitive ? fold(token) === fold(b[i]!) : token === b[i]));
@@ -73,7 +84,7 @@ const same = (a: string[], b: string[], caseInsensitive: boolean) =>
 /** The games with this n-gram in their names, counted directly from the names. */
 function gamesWith(games: Named[], tokens: string[], caseInsensitive: boolean): Named[] {
   return games.filter((game) =>
-    ngramsOfName(game.name).some((ngram) => same(ngram, tokens, caseInsensitive)),
+    ngramsOfNamed(game).some((ngram) => same(ngram, tokens, caseInsensitive)),
   );
 }
 
@@ -82,8 +93,7 @@ function perYear(games: Named[], years: number[]): number[] {
 }
 
 async function listed(engine: Engine, series: Series, years: number[]): Promise<number[]> {
-  const games = await Array.fromAsync(engine.listGames(series.texts, years));
-  return games.map((game) => game.appId).sort((a, b) => a - b);
+  return (await listedIds(engine, series.texts, years)).sort((a, b) => a - b);
 }
 
 const isError = (notice: string) => notice.startsWith('Couldn’t search');
@@ -150,14 +160,17 @@ test.prop([world, fc.boolean()])(
 /** Any piece of a name, cut anywhere, even inside a word. */
 const cut = fc.record({ game: fc.nat(), from: fc.nat(), to: fc.nat() });
 
+function pieceOf(games: Named[], { game, from, to }: { game: number; from: number; to: number }) {
+  const chars = [...games[game % games.length]!.name];
+  const start = from % chars.length;
+  return chars.slice(start, start + 1 + (to % (chars.length - start))).join('');
+}
+
 test.prop([world, fc.array(cut, { minLength: 1, maxLength: 20 }), fc.boolean()])(
   'a piece of a name pasted in brackets searches its words, or says why it can’t',
   async (games, cuts, caseInsensitive) => {
     const { engine, options, years } = build(games);
-    for (const { game, from, to } of cuts) {
-      const chars = [...games[game % games.length]!.name];
-      const start = from % chars.length;
-      const piece = chars.slice(start, start + 1 + (to % (chars.length - start))).join('');
+    for (const piece of cuts.map((where) => pieceOf(games, where))) {
       const query = `[${piece}]`;
       const result = await engine.search(query, options(caseInsensitive));
       const phrases = tokenizePhrases(piece);
@@ -194,10 +207,7 @@ test.prop([world, fc.array(cut, { minLength: 1, maxLength: 20 }), fc.boolean()])
       errors: notices.filter(isError).length,
       notices: notices.length,
     });
-    for (const { game, from, to } of cuts) {
-      const chars = [...games[game % games.length]!.name];
-      const start = from % chars.length;
-      const piece = chars.slice(start, start + 1 + (to % (chars.length - start))).join('');
+    for (const piece of cuts.map((where) => pieceOf(games, where))) {
       // Operators need a space on each side, and a wildcard is a * that isn't between letters or
       // digits. An empty search has nothing to explain, but empty brackets do.
       const text = normalizeQuery(piece);

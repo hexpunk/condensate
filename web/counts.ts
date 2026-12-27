@@ -14,16 +14,25 @@ export function sum(values: number[]): number {
 export function addYears(lists: number[][], years = 0): number[] {
   const totals = new Array<number>(years).fill(0);
   for (const list of lists) {
-    for (const [year, count] of list.entries()) {
-      totals[year] = (totals[year] ?? 0) + count;
+    // Faster than entries(), and this runs for every n-gram as it is indexed.
+    for (let year = 0; year < list.length; year++) {
+      totals[year] = (totals[year] ?? 0) + (list[year] ?? 0);
     }
   }
   return totals;
 }
 
+/** Sorts the most common first, and ties alphabetically, when the totals are already added up. */
+export function byTotal(a: { text: string; total: number }, b: { text: string; total: number }) {
+  return b.total - a.total || (a.text < b.text ? -1 : 1);
+}
+
 /** Sorts the most common first, and ties alphabetically. */
 export function byFrequency(a: Counted, b: Counted): number {
-  return sum(b.occurrences) - sum(a.occurrences) || (a.text < b.text ? -1 : 1);
+  return byTotal(
+    { text: a.text, total: sum(a.occurrences) },
+    { text: b.text, total: sum(b.occurrences) },
+  );
 }
 
 /** Counts every capitalization of an n-gram as one, named after the most common. */

@@ -79,18 +79,15 @@ const BASE_WORDS = new Set([
 
 function regularForms(lemma: string): string[] {
   const forms = [lemma];
-  const adjective = ADJECTIVES.has(lemma);
+  /** What -er and -est go on, as in happi-er, larg-er and bigg-er. */
+  let comparative: string;
   if (/[^aeiou]y$/.test(lemma)) {
     const stem = lemma.slice(0, -1);
     forms.push(`${stem}ies`, `${stem}ied`, `${lemma}ing`);
-    if (adjective) {
-      forms.push(`${stem}ier`, `${stem}iest`);
-    }
+    comparative = `${stem}i`;
   } else if (lemma.endsWith('e')) {
     forms.push(`${lemma}s`, `${lemma}d`, `${lemma.slice(0, -1)}ing`);
-    if (adjective) {
-      forms.push(`${lemma}r`, `${lemma}st`);
-    }
+    comparative = lemma.slice(0, -1);
   } else {
     forms.push(/(?:s|x|z|ch|sh|o)$/.test(lemma) ? `${lemma}es` : `${lemma}s`);
     if (lemma.endsWith('o')) {
@@ -98,9 +95,10 @@ function regularForms(lemma: string): string[] {
     }
     const last = /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(lemma) ? lemma.slice(-1) : '';
     forms.push(`${lemma}${last}ed`, `${lemma}${last}ing`);
-    if (adjective) {
-      forms.push(`${lemma}${last}er`, `${lemma}${last}est`);
-    }
+    comparative = `${lemma}${last}`;
+  }
+  if (ADJECTIVES.has(lemma)) {
+    forms.push(`${comparative}er`, `${comparative}est`);
   }
   return forms;
 }
