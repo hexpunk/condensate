@@ -10,11 +10,9 @@ fi
 : "${DEPLOY_TO:?Set DEPLOY_TO in .env to the SSH login, as member_site@ssh.example.com}"
 dest="${DEPLOY_TO}:/home/public/"
 
-# .well-known belongs to the host, which uses it to renew the TLS certificate. _headers is for other
-# hosts.
+# .well-known belongs to the host, which uses it to renew the TLS certificate.
 upload() {
-  rsync -rlt --compress --chmod=D755,F644 --exclude=/.well-known --exclude=/_headers "$@" \
-    dist/ "${dest}"
+  rsync -rlt --compress --chmod=D755,F644 --exclude=/.well-known "$@" dist/ "${dest}"
 }
 
 # New files go up first and the page last, so that the page online never asks for data that isn't

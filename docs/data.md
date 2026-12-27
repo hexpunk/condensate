@@ -113,7 +113,7 @@ small plugins for the parts Vite doesn't do itself.
    pick up changes.
 3. The `precompress` plugin adds a Brotli copy (`.br`) of every file that gets smaller. The originals stay, for
    clients that don't accept Brotli.
-4. Vite copies `web/public/`, which holds `.htaccess` and `_headers`. They set the compression and caching rules
-   on hosts that read them.
+4. Vite copies `web/public/`, which holds `.htaccess`. It sets the compression and caching rules on Apache
+   hosts.
 
 The [README](../README.md#deploying) covers deploying it.

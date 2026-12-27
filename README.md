@@ -38,7 +38,6 @@ logs into `logs/`.
   the contents. `index.html` must be checked each time.
 - **Apache hosts,** such as NearlyFreeSpeech.NET, get both from `dist/.htaccess`. It needs `mod_rewrite` and
   `mod_headers`. Make sure your upload tool includes hidden files.
-- **Cloudflare Pages and Netlify** read the caching rules from `dist/_headers` and do their own compression.
 - **Old versions:** delete the old contents of `assets/` and `data/` after uploading, or they pile up.
   `npm run deploy` does this.
 - There are about 7,000 files, so check that the host allows that many.
