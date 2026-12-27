@@ -36,7 +36,7 @@ const inYears = (games: TestGame[], from: number, to: number) =>
     (game) => Number(game.date.slice(0, 4)) >= from && Number(game.date.slice(0, 4)) <= to,
   );
 
-it('lists every game of a word once, oldest first, a hundred at a time', async () => {
+it('lists every game of a word once, oldest first, two hundred at a time', async () => {
   const s = await site();
   const games = gamesWith('Simulator');
   expect(await s.chips('Simulator')).toStrictEqual([
@@ -49,14 +49,11 @@ it('lists every game of a word once, oldest first, a hundred at a time', async (
   ]);
   await s.clickInRow('Simulator', 'All');
   const first = await s.list('Simulator');
-  expect(first.status).toBe(`First 100 of ${gamesLabel(games.length)}, oldest first`);
+  expect(first.status).toBe(`First 200 of ${gamesLabel(games.length)}, oldest first`);
   expect(first.button).toBe('Show more');
-  expect(first.years.flatMap((year) => year.games)).toHaveLength(100);
+  expect(first.years.flatMap((year) => year.games)).toHaveLength(200);
   await s.clickInRow('Simulator', 'Show more');
-  expect((await s.list('Simulator')).status).toBe(
-    `First 200 of ${gamesLabel(games.length)}, oldest first`,
-  );
-  const all = await s.listAll('Simulator');
+  const all = await s.list('Simulator');
   expect(all.status).toBe(`${gamesLabel(games.length)}, oldest first`);
   expect(all.button).toBe(null);
   expect(all.years).toStrictEqual(listOf(games));
@@ -90,13 +87,13 @@ it('clicking the open button closes the list, and opening it again starts over',
   await s.clickInRow('Simulator', 'All');
   await s.list('Simulator');
   await s.clickInRow('Simulator', 'Show more');
-  expect((await s.list('Simulator')).status).toMatch(/^First 200 /);
+  expect((await s.list('Simulator')).status).toBe(`${gamesLabel(total)}, oldest first`);
   await s.clickInRow('Simulator', 'All');
   expect(await open()).toBe(0);
   expect(await expanded()).toStrictEqual([]);
   await s.clickInRow('Simulator', 'All');
   expect((await s.list('Simulator')).status).toBe(
-    `First 100 of ${gamesLabel(total)}, oldest first`,
+    `First 200 of ${gamesLabel(total)}, oldest first`,
   );
   expect(await expanded()).toStrictEqual([`All ${total}`]);
   // Another range takes its place.
@@ -177,8 +174,6 @@ it('loads only the files a list needs, and each only once', async () => {
   // A word in more than 200 games has its own pages of them, loaded as the list reaches them.
   before = s.loaded.length;
   await s.clickInRow('Simulator', 'All');
-  await s.list('Simulator');
-  await s.clickInRow('Simulator', 'Show more');
   await s.list('Simulator');
   expect(since(before)).toStrictEqual(['common/0-0.json']);
   await s.clickInRow('Simulator', 'Show more');

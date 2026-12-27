@@ -21,7 +21,7 @@ const DEFAULT_YEAR_START = 2006;
 const DEFAULT_SMOOTHING = 1;
 const SMOOTHING_CHOICES = [0, 1, 2, 3, 4, 5, 10, 20, 50];
 const MAX_RANGES = 5;
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 200;
 
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   const element = document.getElementById(id);
