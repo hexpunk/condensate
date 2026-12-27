@@ -12,6 +12,12 @@ test.each([
   ['Warhammer 40,000, Goat', ['Warhammer 40,000', 'Goat']],
   ['1,000,000 Zombies,2, 3', ['1,000,000 Zombies', '2', '3']],
   ['[Cat, Dog', ['[Cat', 'Dog']],
+  // Only the term with an unclosed [ is split as if it had no brackets.
+  ['[a,b], [c', ['[a,b]', '[c']],
+  ['[a,b], [c, d', ['[a,b]', '[c', 'd']],
+  ['x [c, d', ['x [c', 'd']],
+  ['[a, b] [c, d', ['[a, b] [c', 'd']],
+  ['[a, [b, c', ['[a', '[b', 'c']],
   ['Zombie，Escape', ['Zombie', 'Escape']],
   // A bracket ends at the first ], as the lexer reads it.
   ['[Goat, [VR], Cat', ['[Goat, [VR]', 'Cat']],
@@ -200,6 +206,8 @@ test.each([
   ['HOPPING', 'HOPPED'],
   ['wolf', 'wolves'],
   ['iPhone', 'iPhones'],
+  // İ lower-cases to two characters, which mustn't shift the capitals kept.
+  ['İnfly', 'İnflies'],
   ['Went', 'Going'],
   ['strong', 'stronger'],
   ['Strongest', 'Strong'],

@@ -64,37 +64,43 @@ const BROKEN_EDGE = /(^|[^_])_(START|END)$|^(START|END)_$/i;
 const DIGIT = /^\p{N}$/u;
 
 /**
- * Splits on commas, except those between digits, as in 40,000, and optionally in [brackets].
- * Brackets end at the first ], as they do in lex(), so they don't nest.
+ * Splits on commas, except those between digits, as in 40,000, and those in [brackets] that start
+ * before `bracketsEnd`. Brackets end at the first ], as they do in lex(), so they don't nest.
+ * Returns where the [ is that's never closed, if one is.
  */
-function splitOnCommas(chars: string[], brackets: boolean): { terms: string[]; open: boolean } {
+function splitOnCommas(
+  chars: string[],
+  bracketsEnd = chars.length,
+): { terms: string[]; unclosed: number | null } {
   const terms: string[] = [];
-  let inside = false;
+  let opened: number | null = null;
   let current = '';
   for (const [i, char] of chars.entries()) {
     const inNumber = DIGIT.test(chars[i - 1] ?? '') && DIGIT.test(chars[i + 1] ?? '');
-    if (char === ',' && !inside && !inNumber) {
+    if (char === ',' && opened === null && !inNumber) {
       terms.push(current);
       current = '';
       continue;
     }
-    if (brackets && char === '[') {
-      inside = true;
-    } else if (brackets && char === ']') {
-      inside = false;
+    if (char === '[' && opened === null && i < bracketsEnd) {
+      opened = i;
+    } else if (char === ']') {
+      opened = null;
     }
     current += char;
   }
   terms.push(current);
-  return { terms, open: inside };
+  return { terms, unclosed: opened };
 }
 
 /** Splits a query into its terms, at commas outside [brackets] and numbers. */
 export function splitQuery(content: string): string[] {
   const chars = [...normalizeQuery(content)];
-  const bracketed = splitOnCommas(chars, true);
-  // An unclosed [ doesn't swallow the commas after it. Its own term reports it instead.
-  const { terms } = bracketed.open ? splitOnCommas(chars, false) : bracketed;
+  const bracketed = splitOnCommas(chars);
+  // An unclosed [ doesn't swallow the commas after it, though brackets before it still keep theirs.
+  // Its own term reports it instead.
+  const { terms } =
+    bracketed.unclosed === null ? bracketed : splitOnCommas(chars, bracketed.unclosed);
   return terms.map((term) => term.trim().replace(/\s+/g, ' ')).filter((term) => term !== '');
 }
 

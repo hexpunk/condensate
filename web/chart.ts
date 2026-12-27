@@ -218,7 +218,7 @@ export class Chart {
       group.append(key, text);
       group.addEventListener('click', (event) => {
         event.stopPropagation();
-        this.focus(line.id);
+        focus(line.id);
       });
       group.addEventListener('contextmenu', (event) => {
         if (line.toggles !== null) {
@@ -248,6 +248,15 @@ export class Chart {
       const onLeft = x(index) > (plot.left + plot.right) / 2;
       tooltip.style.left = onLeft ? 'auto' : `${x(index) + 14}px`;
       tooltip.style.right = onLeft ? `${width - x(index) + 14}px` : 'auto';
+    };
+    // The tooltip lists only the lines in focus, so it changes too.
+    const focus = (id: string | null) => {
+      if (id === null) {
+        this.focused.clear();
+      } else {
+        this.focused.add(id);
+      }
+      showYear(this.cursor);
     };
 
     const locate = (event: MouseEvent) => {
@@ -297,12 +306,11 @@ export class Chart {
       const { nearest } = locate(event);
       // The second click of a double-click must not focus anything again.
       if (nearest && event.detail < 2) {
-        this.focus(nearest.id);
+        focus(nearest.id);
       }
     });
     svg.addEventListener('dblclick', () => {
-      this.focused.clear();
-      this.highlight();
+      focus(null);
     });
     svg.addEventListener('contextmenu', (event) => {
       const { nearest } = locate(event);
@@ -326,11 +334,6 @@ export class Chart {
     });
 
     this.root.replaceChildren(svg, tooltip);
-    this.highlight();
-  }
-
-  private focus(id: string): void {
-    this.focused.add(id);
     this.highlight();
   }
 

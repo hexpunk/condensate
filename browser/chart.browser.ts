@@ -69,14 +69,19 @@ it('hovering near a line picks it out in the tooltip', async () => {
 
 it('clicking lines focuses them, and double-clicking shows them all again', async () => {
   const s = await site();
+  // The tooltip shows only the lines in focus, even when the pointer hasn't moved since the click.
+  const rows = async () => (await tooltip(s)).rows.length;
   const first = await s.pointOnLine(0, 0.6);
   await s.page.mouse.click(first.x, first.y);
   expect(await s.lines()).toStrictEqual({ drawn: 4, dimmed: 3 });
+  expect(await rows()).toBe(1);
   const second = await s.pointOnLine(2, 0.6);
   await s.page.mouse.click(second.x, second.y);
   expect(await s.lines()).toStrictEqual({ drawn: 4, dimmed: 2 });
+  expect(await rows()).toBe(2);
   await s.page.mouse.click(second.x, second.y, { count: 2 });
   expect(await s.lines()).toStrictEqual({ drawn: 4, dimmed: 0 });
+  expect(await rows()).toBe(4);
 });
 
 it('right-clicking a combined line merges it, and right-clicking it again splits it', async () => {
