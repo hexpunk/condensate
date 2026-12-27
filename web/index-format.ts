@@ -122,7 +122,7 @@ export function topPath(phrase: Phrase): string {
   return `top/${edge}${lengthOf(phrase)}.json`;
 }
 
-/** A 1-gram takes less space than a 2-gram, so fewer files hold them. */
+/** How many files hold the n-grams of each length. A 1-gram takes less space than a 2-gram. */
 const CHART_FILES = [256, 512];
 const chartFolders = new Map<string, string[]>();
 
@@ -132,7 +132,13 @@ export function chartPaths(phrase: Phrase): string[] {
   const folder = `chart/${phrase.some(isEdge) ? 'edge-' : ''}${length}`;
   let files = chartFolders.get(folder);
   if (!files) {
-    files = shardFiles(folder, CHART_FILES[length - 1] ?? 0);
+    const count = CHART_FILES[length - 1];
+    if (count === undefined) {
+      throw new Error(
+        `CHART_FILES in web/index-format.ts has no number of files for ${length}-grams`,
+      );
+    }
+    files = shardFiles(folder, count);
     chartFolders.set(folder, files);
   }
   return files;

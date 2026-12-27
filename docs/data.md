@@ -97,8 +97,9 @@ The index is split so that a visitor downloads only what a search needs. The for
 
 They rarely repeat. In December 2026, 94% of the 129,668 distinct 3-grams were in a single game, and only 253
 were in ten or more, against 1,536 of the 2-grams. Most of those are templates ("Curse of the") or one
-series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts`, reword the messages
-that say "one or two words", then run `npm run index`. Leaving out those found in only one game would keep the
+series ("101 Cats in"). To add them anyway, raise `MAX_N` in `web/tokenize.ts`, give `CHART_FILES` in
+`web/index-format.ts` a number of files for 3-grams, reword the messages that say "one or two words",
+then run `npm run index`. Leaving out those found in only one game would keep the
 files small.
 
 ## Site

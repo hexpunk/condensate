@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { buildIndex } from '../src/indexer.ts';
-import { PAGE_GAMES } from '../web/index-format.ts';
+import { chartPaths, PAGE_GAMES } from '../web/index-format.ts';
 import type { NameBlock } from '../web/index-format.ts';
 import { fold, ngramsOf, tokenizePhrases } from '../web/tokenize.ts';
 import { at, engineFor, listedIds, steamGames } from './build.ts';
@@ -95,4 +95,8 @@ test.each([
     (file): file is NameBlock => (file as NameBlock).names?.includes(name) ?? false,
   );
   expect(block?.phrases[0]).toStrictEqual(phrases);
+});
+
+test('says what to change when n-grams of a length have no chart files', () => {
+  expect(() => chartPaths([null, null, null])).toThrow(/CHART_FILES .* 3-grams/);
 });
