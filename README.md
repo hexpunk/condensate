@@ -68,6 +68,8 @@ logs into `logs/`.
   imports the tokenizer from `web/`, so names and searches are always split the same way. For Chinese,
   Japanese and Thai, which browsers split differently, the index records how it split them.
 - `vite.config.ts` builds the site. Files in `web/public/` are copied into it unchanged.
+- `web/favicon.svg` is the site's icon. After changing it, run `node scripts/icons.ts` to redraw the copies for
+  clients that can't use an SVG: `web/apple-touch-icon.png` for iPhones and `web/public/favicon.ico`.
 
 ## Commands
 

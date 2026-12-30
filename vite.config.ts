@@ -70,7 +70,7 @@ function precompress(): Plugin {
     async closeBundle() {
       await Promise.all(
         filesIn(DIST_DIR)
-          .filter((path) => /\.(?:html|css|js|json)$/.test(path))
+          .filter((path) => /\.(?:html|css|js|json|svg)$/.test(path))
           .map(async (path) => {
             const content = readFileSync(path);
             const compressed = await compress(content, {
