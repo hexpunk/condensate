@@ -27,6 +27,17 @@ If a step fails, the ones after it don't run. A failed or incomplete crawl leave
 
 Upload `dist/` to any static host. All its paths are relative, so it also works from a subfolder.
 
+To update the live site with the latest games from Steam, run:
+
+```sh
+npm run data    # crawl Steam and rebuild the index
+npm run deploy  # build the site and upload it
+```
+
+The build names the index's folder after a hash of its contents and writes that name into the page. So build after the
+last change to the index, or the page points to a folder that isn't there. `npm run deploy` always builds first, so it
+can't upload a stale page. Running `npm run update` before it works too, but builds twice.
+
 `npm run deploy` builds the site and uploads it over SSH with rsync. Put the SSH login in `.env`, as
 `DEPLOY_TO=member_site@ssh.example.com`. It uploads the page last, so the page online never
 asks for files that aren't there yet, and then removes old versions. `npm run logs` copies the server's
@@ -53,12 +64,29 @@ logs into `logs/`.
   It searches a small set of made-up games in `browser/fixture.ts`, so it doesn't need a crawl. It uses the Firefox
   at `/usr/bin/firefox`, or the one in the `FIREFOX` environment variable. Screenshots of failed tests go in
   `browser/failures/`. To run fewer, add a file name or `-t "part of a test's name"` after `--`.
-- `npm run typecheck` checks the types.
-- `npm run format` formats the code with Prettier, and `npm run format:check` only checks it.
 - `src/` holds the data pipeline and `web/` holds everything that runs in the browser. The pipeline
   imports the tokenizer from `web/`, so names and searches are always split the same way. For Chinese,
   Japanese and Thai, which browsers split differently, the index records how it split them.
 - `vite.config.ts` builds the site. Files in `web/public/` are copied into it unchanged.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run crawl` | Fetches every game from Steam into `data/raw.db`. An incomplete crawl leaves the old data alone |
+| `npm run index` | Builds the search index in `data/index/` from `data/raw.db` |
+| `npm run data` | Runs `crawl`, then `index` |
+| `npm run build` | Builds the site in `dist/` from the page and the search index |
+| `npm run update` | Runs `data`, then `build` |
+| `npm start` | Serves the built site at http://localhost:8080 |
+| `npm run dev` | Serves the page at http://localhost:8080 and reloads it as you edit |
+| `npm run deploy` | Runs `build`, then uploads `dist/` to the host in `DEPLOY_TO` |
+| `npm run logs` | Copies the host's logs into `logs/`, adding only what is new |
+| `npm test` | Runs the tests with Vitest |
+| `npm run test:browser` | Runs the site in headless Firefox and tests what's on the page |
+| `npm run typecheck` | Checks the types |
+| `npm run format` | Formats the code with Prettier |
+| `npm run format:check` | Checks the formatting without changing anything |
 
 ## Documentation
 
