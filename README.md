@@ -38,10 +38,12 @@ The build names the index's folder after a hash of its contents and writes that 
 last change to the index, or the page points to a folder that isn't there. `npm run deploy` always builds first, so it
 can't upload a stale page. Running `npm run update` before it works too, but builds twice.
 
-`npm run deploy` builds the site and uploads it over SSH with rsync. Put the SSH login in `.env`, as
-`DEPLOY_TO=member_site@ssh.example.com`. It uploads the page last, so the page online never
+`npm run deploy` builds the site and uploads it over SSH with rsync. It uploads the page last, so the page online never
 asks for files that aren't there yet, and then removes old versions. `npm run logs` copies the server's
-logs into `logs/`.
+logs into `logs/`. Both use the same SSH login, which you put in `.env` as
+`DEPLOY_TO=member_site@ssh.example.com` — NFSN's "SSH/SFTP Information" box shows the value. The GitHub
+Actions workflow sets the same login from two repository secrets, `DEPLOY_USER` and `DEPLOY_HOST`, so the
+host and user don't appear in the repo.
 
 - **Compression:** the build puts a Brotli copy (`.br`) beside each file, and a first visit downloads about 15 KB
   with them. Browsers only accept Brotli over HTTPS, so turn that on.
